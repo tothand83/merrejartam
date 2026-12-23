@@ -43,7 +43,7 @@ export function pick(ev, results) {
     if (!/^https?:/.test(r.url) || inDomain(h, SKIP)) continue;
     let path = r.url; try { path = decodeURIComponent(r.url); } catch { }
     const text = norm(`${r.title} ${path} ${r.content}`);
-    const ok = ev.type === 'sport' ? ev.names.every(n => named(n, text)) : ev.names.some(n => named(n, text));
+    const ok = ev.type === 'sport' && ev.sport !== 'darts' ? ev.names.every(n => named(n, text)) : ev.names.some(n => named(n, text));
     if (!ok) continue;
     const u = urlDate(path), exact = datesIn(text, D), here = place.some(w => (' ' + text).includes(' ' + w));
     // A címben lévő dátum elárulja, ha a cikk más alkalomról szól (a videók feltöltése lehet későbbi).
@@ -66,7 +66,7 @@ export function pick(ev, results) {
 export function queries(ev) {
   const [y, m, d] = ev.date.split('-'), when = [y + '.', m && HUL[m - 1], d && +d + '.'].filter(Boolean).join(' ');
   if (ev.type === 'sport') {
-    const t = ev.names.join(' '), sp = { foci: 'labdarúgás', kezi: 'kézilabda' }[ev.sport] || '';
+    const t = ev.names.join(' '), sp = { foci: 'labdarúgás', kezi: 'kézilabda', darts: 'darts' }[ev.sport] || '';
     return [{ query: `${t} ${ev.score || ''} ${when} ${sp} beszámoló összefoglaló`.replace(/\s+/g, ' ') }, { query: `${t} ${ev.score || ''} ${[y, m && HUL[m - 1]].filter(Boolean).join(' ')} ${sp}`.replace(/\s+/g, ' '), include_domains: ['nemzetisport.hu'] },
       { query: `${t} ${y} ${sp} összefoglaló`.replace(/\s+/g, ' '), include_domains: ['m4sport.hu', 'youtube.com'] }];
   }
