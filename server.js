@@ -56,7 +56,7 @@ async function lookup(q) {
   try {
     out = (await get('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q, format: 'jsonv2', limit: '6', addressdetails: '1', 'accept-language': 'hu' })))
       .map(x => { const a = x.address || {}, city = a.city || a.town || a.village || a.municipality; return hit(x.name, city, String(x.display_name).split(', ').slice(0, 7), x.lat, x.lon); });
-  } catch (e) { err = e; }
+  } catch (e) { err = e; console.warn('Helykereső:', e.message); }
   if (!out.length) try {
     out = (await get('https://photon.komoot.io/api/?' + new URLSearchParams({ q, limit: '6' }))).features
       .map(({ properties: a, geometry: g }) => hit(a.name, a.city, [a.name, [a.street, a.housenumber].filter(Boolean).join(' '), a.city, a.country], g.coordinates[1], g.coordinates[0]));

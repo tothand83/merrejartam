@@ -558,9 +558,23 @@ Machu Picchu|-13.163|-72.545|3`;
 <script>
 // Kapcsolat a szerverrel (server.js)
 const api=async(u,o)=>{let r;try{r=await fetch(u,o)}catch{throw{code:'unavailable'}}if(r.status==401){location.reload();throw{code:'login'}}if(!r.ok)throw{code:'server'};return r.json()};
+// Helykereső: a böngésző kérdez (a szerver megosztott címét az ingyenes keresők gyakran korlátozzák).
+// Sorrend: Nominatim, Photon, végül a saját szerver.
+const uq=l=>[...new Set(l.filter(Boolean))],hitOf=(name,city,rest,lat,lon)=>({name:uq([name||rest[0],city]).join(', '),label:uq(rest).join(', '),lat:+(+lat).toFixed(6),lon:+(+lon).toFixed(6)});
+const ext=async u=>{const c=new AbortController,t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw Error(new URL(u).host+' '+r.status);return await r.json()}finally{clearTimeout(t)}};
+let nomNext=0,nomOff=0;const placeCache=new Map;
+const engines=[
+ async q=>{if(Date.now()<nomOff)throw Error('szünet');const w=nomNext-Date.now();nomNext=Math.max(Date.now(),nomNext)+1100;if(w>0)await new Promise(r=>setTimeout(r,w));
+  try{return(await ext('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q,format:'jsonv2',limit:6,addressdetails:1,'accept-language':'hu'}))).map(x=>{const a=x.address||{};return hitOf(x.name,a.city||a.town||a.village||a.municipality,String(x.display_name).split(', ').slice(0,7),x.lat,x.lon)})}
+  catch(e){nomOff=Date.now()+6e4;throw e}},
+ async q=>(await ext('https://photon.komoot.io/api/?'+new URLSearchParams({q,limit:6}))).features.map(({properties:a,geometry:g})=>hitOf(a.name,a.city,[a.name,[a.street,a.housenumber].filter(Boolean).join(' '),a.city,a.country],g.coordinates[1],g.coordinates[0])),
+ async q=>(await api('/api/search?q='+encodeURIComponent(q))).hits];
+async function searchPlace(q){const k=q.trim().toLowerCase();if(placeCache.has(k))return{hits:placeCache.get(k)};let ok=false;
+ for(const f of engines)try{const h=(await f(q)).filter((x,i,l)=>Number.isFinite(x.lat)&&Number.isFinite(x.lon)&&l.findIndex(o=>o.name==x.name&&Math.abs(o.lat-x.lat)<.003&&Math.abs(o.lon-x.lon)<.003)==i);ok=true;if(h.length){placeCache.set(k,h);return{hits:h}}}catch(e){console.warn('Helykereső:',e?.message||e?.code||e)}
+ if(!ok)throw{code:'search'};return{hits:[]}}
 const backend={listen(next,error){const go=()=>api('/api/events').then(next,error);go();document.addEventListener('visibilitychange',()=>document.hidden||go());backend.refresh=go},
  set:(id,d)=>api('/api/events/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),
- del:id=>api('/api/events/'+id,{method:'DELETE'}),search:q=>api('/api/search?q='+encodeURIComponent(q)),
+ del:id=>api('/api/events/'+id,{method:'DELETE'}),search:q=>searchPlace(q),
  async download({filename,data}){const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}};
 </script>
 <script>{
@@ -793,7 +807,7 @@ ${e.type=='sport'?`<label class="f">Csapatok<input id="e-teams" autocomplete="of
 <div class="f">Linkek<div>${e.links.map((l,i)=>`<div class="lk"><input id="e-u${i}" type="url" value="${esc(l.url)}" placeholder="https://" aria-label="Link címe"><input id="e-n${i}" value="${esc(l.title)}" placeholder="Felirat" aria-label="Link felirata"><button type="button" class="b" data-rml="${i}" aria-label="Link törlése">×</button></div>`).join('')}<button type="button" class="b" data-addl>Link hozzáadása</button></div></div>
 <label class="f">Jegyzet<textarea id="e-note" rows="4">${esc(e.note)}</textarea></label><p class="err" id="e-err" role="alert" hidden></p>
 <div class="foot"><button type="button" class="b" data-x>Mégse</button><button class="b p" type="submit" id="e-save">Mentés</button></div>`}
-const hitsHtml=(p,i)=>p.hits?(p.hits=='busy'?'<span class="hint">Keresés…</span>':p.hits=='err'?'<span class="err">A kereső most nem elérhető, próbáld újra.</span>':(p.hits.length?p.hits.map((h,j)=>`<button type="button" data-hit="${i}-${j}"><b>${esc(h.name)}</b><span class="hint">${esc(h.label)}</span></button>`).join(''):'<span class="hint">Nincs találat. Írd be másképp, például a várossal együtt, vagy jelöld ki a térképen.</span>')+(p.prev?`<button type="button" data-prev="${i}"><b>Marad a korábbi pont a térképen</b></button>`:'')):'';
+const hitsHtml=(p,i)=>p.hits?(p.hits=='busy'?'<span class="hint">Keresés…</span>':p.hits=='err'?'<span class="hint">A pontos helyet most nem sikerült megkeresni. Az eseményt így is elmentheted, és később pontosíthatod, vagy jelöld ki a Térképen gombbal.</span>':(p.hits.length?p.hits.map((h,j)=>`<button type="button" data-hit="${i}-${j}"><b>${esc(h.name)}</b><span class="hint">${esc(h.label)}</span></button>`).join(''):'<span class="hint">Nincs találat. Írd be másképp, például a várossal együtt, vagy jelöld ki a térképen.</span>')+(p.prev?`<button type="button" data-prev="${i}"><b>Marad a korábbi pont a térképen</b></button>`:'')):'';
 function rowUp(i){const r=$('edf').querySelectorAll('.pl')[i],p=ed?.places[i];if(!r||!p)return;const m=r.querySelector('small');m.textContent=pst(p);m.className=has(p)&&!p.city?'ok':'';r.querySelector('.hits').innerHTML=hitsHtml(p,i)}
 async function findPlace(i){readEd();const p=ed.places[i];if(!p?.name||p.hits=='busy')return;p.hits='busy';rowUp(i);try{p.hits=(await db.search(p.name)).hits}catch{p.hits='err'}const j=ed?ed.places.indexOf(p):-1;if(j>=0)rowUp(j)}
 const pst=p=>has(p)&&p.city?'Csak a várost ismerem fel. Válassz a találatokból, vagy jelöld ki a térképen.':has(p)?(p.approx?'A térképen, keresővel talált hely. A Keresés vagy a Térképen gombbal pontosíthatod.':'Megvan a térképen'):p.name?'Még nincs a térképen':'';
