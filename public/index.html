@@ -69,16 +69,16 @@ main{display:grid}
 .links{display:flex;flex-wrap:wrap;gap:4px 14px;padding:2px 8px 6px}.links a{display:inline-block;padding:4px 0;font-weight:500;text-underline-offset:3px;overflow-wrap:anywhere}
 .more{padding:4px 8px 14px;display:grid;gap:12px}.more p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .find{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}.find label{display:flex;gap:10px;align-items:start}.find input{width:20px;min-height:20px;height:20px;flex:none;margin-top:2px}
-#tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:2px solid var(--line)}#tabs button{border:0;background:none;padding:0 14px;min-height:46px;font:700 23px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--mut);border-bottom:4px solid transparent;margin-bottom:-2px}#tabs [aria-pressed=true]{color:var(--ink);border-color:var(--koncert)}
-.band{display:grid;grid-template-columns:58px minmax(0,1fr);border-bottom:1px solid var(--line)}.band>strong{font:700 40px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--koncert);padding-top:12px;text-align:center}
+#tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:2px solid var(--line)}#tabs button{border:0;background:none;padding:0 14px;min-height:46px;font:700 23px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--mut);border-bottom:4px solid transparent;margin-bottom:-2px}#tabs [aria-pressed=true]{color:var(--ink);border-color:var(--c,var(--ink))}#tab-z{--c:var(--koncert)}#tab-cs{--c:var(--sport)}
+.band{display:grid;grid-template-columns:58px minmax(0,1fr);border-bottom:1px solid var(--line)}.band>strong{font:700 40px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--c);padding-top:12px;text-align:center}
 .gig{display:grid;grid-template-columns:118px minmax(0,1fr);gap:2px 10px;padding:8px 0}.gig button{border:0;background:none;padding:0;text-align:start;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:28px}.gig .links{grid-column:2;padding:0}
 #empty{padding:8vh 0;max-width:34em}#empty h2{font-size:42px;margin-bottom:12px}#empty p{margin:0 0 18px}
 </style>
 <section id="side">
 <div id="demo" class="note" hidden style="margin-bottom:14px"><span>Ezek mintaadatok, nem mentődnek el.</span><button class="b" data-act="demooff">Minta bezárása</button></div>
 <div id="warn" class="note" hidden style="margin-bottom:14px"></div>
-<div id="tabs" hidden><button data-act="view" data-id="" id="tab-t">Idővonal</button><button data-act="view" data-id="zenekarok" id="tab-z">Zenekarok</button></div>
-<div id="bands" hidden><div class="row"><input id="bq" type="search" autocomplete="off" placeholder="Melyik zenekart láttam?" aria-label="Zenekar keresése" style="flex:1 1 220px;width:auto"><select id="bs" aria-label="Rendezés" style="flex:0 1 190px;width:auto"><option value="c">Legtöbbször látott</option><option value="l">Legutóbb látott</option><option value="n">Név szerint</option></select></div><p id="bn" class="hint" style="margin:12px 0 4px"></p><div id="bl"></div></div>
+<div id="tabs" hidden><button data-act="view" data-id="" id="tab-t">Idővonal</button><button data-act="view" data-id="zenekarok" id="tab-z">Zenekarok</button><button data-act="view" data-id="csapatok" id="tab-cs">Csapatok</button></div>
+<div id="bands" hidden><div class="row"><input id="bq" type="search" autocomplete="off" style="flex:1 1 220px;width:auto"><select id="bs" aria-label="Rendezés" style="flex:0 1 190px;width:auto"><option value="c">Legtöbbször látott</option><option value="l">Legutóbb látott</option><option value="n">Név szerint</option></select></div><p id="bn" class="hint" style="margin:12px 0 4px"></p><div id="bl"></div></div>
 <div id="bar" hidden><div class="row"><input id="q" type="search" autocomplete="off" placeholder="Keresés címben, helyben, jegyzetben" aria-label="Keresés" style="flex:1 1 220px;width:auto"><button class="b" id="ord" data-act="order"></button></div>
 <div class="row" id="chips"></div><div id="years" aria-label="Események évenként"></div><div id="missing" class="note" hidden></div></div>
 <div id="list"></div>
@@ -99,7 +99,7 @@ dialog form{padding:20px;display:grid;gap:14px}dialog h2{font-size:32px}
 #sug{position:fixed;z-index:8;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px #0006;overflow:auto;max-height:270px}
 #sug div{padding:9px 12px;min-height:42px;cursor:pointer;display:flex;justify-content:space-between;gap:12px;font-weight:500}#sug div:hover,#sug [aria-selected=true]{background:var(--soft)}#sug span{color:var(--mut);font-size:14px;font-weight:400;flex:none}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#10262c;color:#fff;border:1px solid #47666d;border-radius:8px;padding:10px 16px;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100% - 24px);z-index:9}#toast button{border:0;background:none;color:var(--sun);font-weight:600;min-height:32px}
-@media(max-width:480px){header h1{font-size:32px}.ev{grid-template-columns:54px 34px minmax(0,1fr)}.ev::before{left:70px}.ev time{font-size:14px}.b{padding:0 12px}.lk{grid-template-columns:minmax(0,1fr) auto}.lk input:first-child{grid-column:1/-1}}
+@media(max-width:480px){#tabs button{font-size:21px;padding:0 9px}header h1{font-size:32px}.ev{grid-template-columns:54px 34px minmax(0,1fr)}.ev::before{left:70px}.ev time{font-size:14px}.b{padding:0 12px}.lk{grid-template-columns:minmax(0,1fr) auto}.lk input:first-child{grid-column:1/-1}}
 </style>
 <dialog id="ed" aria-labelledby="edt"><form id="edf" method="dialog" novalidate></form></dialog>
 <dialog id="im" aria-labelledby="imt"><form id="imf" method="dialog" novalidate></form></dialog>
@@ -627,7 +627,7 @@ const DEMO=[['Hétvége Prágában','utazas','2015-10-23','2015-10-25','Prága',
 ['Hungaroring, Forma–1','sport','2023-07-23','','Hungaroring','','',[]],
 ['Bakonyi kör','tura','2024-10-12','','Bakonybél','18 km','',[]]].map((a,i)=>({id:'d'+i,title:a[0],type:a[1],date:a[2],end:a[3],places:a[4].split('; ').map(n=>({name:n,...geo(n)})),detail:a[5],note:a[6],who:'',links:a[7].map(l=>({title:l[0],url:l[1]}))}));
 
-const clean=(id,d)=>({id,title:String(d.title||'Névtelen'),type:ty(d.type),date:String(d.date||''),end:String(d.end||''),detail:String(d.detail||''),note:String(d.note||''),who:String(d.who||''),
+const clean=(id,d)=>({id,title:String(d.title||'Névtelen'),type:ty(d.type),date:String(d.date||''),end:String(d.end||''),detail:String(d.detail||''),teams:String(d.teams||''),note:String(d.note||''),who:String(d.who||''),
  places:(Array.isArray(d.places)?d.places:[]).map(p=>locate({name:String(p?.name||''),...(has(p)?{lat:p.lat,lon:p.lon}:{}),...(p?.approx?{approx:true}:{})})),
  links:(Array.isArray(d.links)?d.links:[]).filter(l=>/^https?:\/\//i.test(l?.url)).map(l=>({title:String(l.title||''),url:String(l.url)}))});
 const body=({id,...r})=>r;
@@ -649,23 +649,30 @@ const FEST=/feszt|festival|\bfest\b|\bsziget\b|\bvolt\b|balaton sound|efott|\bna
 const actsOf=e=>{const d=parts(e.detail).filter(x=>!/\b(tour|turne\w*)\b/.test(norm(x))),f=FEST.test(norm(e.title)),t=f?[]:parts(e.title).map(x=>x.replace(/\s+(élő\s+)?koncert(je)?$/i,'').trim());
  return[...new Map([...t,...d].filter(norm).map(x=>[norm(x),x])).values()]};
 const artists=()=>items.filter(e=>e.type=='koncert').flatMap(actsOf);
-let view=location.hash=='#zenekarok'?'z':'',bq='',bsel=null;
-function bandList(){const m=new Map;for(const e of items)if(e.type=='koncert')for(const a of actsOf(e)){const k=norm(a);m.has(k)||m.set(k,{k,n:a,g:[]});m.get(k).g.push(e)}
+// csapatok: a Csapatok mezőből, ha az üres, akkor a „Hazai – Vendég” alakú címből
+const fromTitle=t=>{const x=t.split(/\s+(?:[-–—]|vs\.?)\s+/i);return x.length==2?x.map(y=>y.replace(/\s*[(,].*$/,'').replace(/\s+\d+\s*[:–-]\s*\d+.*$/,'').trim()).filter(y=>/[a-zà-ž]/i.test(y)&&!/^\d/.test(y)):[]};
+const teamsOf=e=>{const l=parts(e.teams),x=l.length?l:fromTitle(e.title);return x.length==1&&!l.length?[]:[...new Map(x.filter(norm).map(y=>[norm(y),y])).values()]};
+const teams=()=>items.filter(e=>e.type=='sport').flatMap(teamsOf);
+const VW={z:{hash:'zenekarok',type:'koncert',of:actsOf,ph:'Melyik zenekart láttam?',one:'zenekar',ev:'koncert',add:'Új koncert felvétele',none:'Ilyen nevű zenekart nem találtam a koncertjeid között.',empty:'Még nincs zenekar a naplódban. Vegyél fel egy koncertet, és itt megjelenik.'},
+ cs:{hash:'csapatok',type:'sport',of:teamsOf,ph:'Melyik csapatot láttam?',one:'csapat',ev:'esemény',add:'Új sportesemény felvétele',none:'Ilyen nevű csapatot nem találtam a sporteseményeid között.',empty:'Még nincs csapat a naplódban. Írd be a csapatokat egy sporteseményhez, és itt megjelennek.'}};
+const fromHash=()=>Object.keys(VW).find(k=>'#'+VW[k].hash==location.hash)||'';
+let view=fromHash(),bq='',bsel=null;
+function bandList(){const m=new Map;const V=VW[view];for(const e of items)if(e.type==V.type)for(const a of V.of(e)){const k=norm(a);m.has(k)||m.set(k,{k,n:a,g:[]});m.get(k).g.push(e)}
  const w=bq.split(' '),so=$('bs').value;
  return[...m.values()].map(b=>{b.g.sort((x,y)=>x.date<y.date?1:-1);b.p=b.g.filter(e=>!e.date||e.date<=today());return b}).filter(b=>b.p.length&&w.every(x=>b.k.includes(x)))
   .sort((a,b)=>(so=='c'?b.p.length-a.p.length:so=='l'?(b.p[0].date>a.p[0].date?1:b.p[0].date<a.p[0].date?-1:0):0)||a.n.localeCompare(b.n,'hu'))}
 const vname=e=>e.places.map(p=>p.name).filter(Boolean).join(' → ');
-function drawBands(){const L=bandList(),gigs=new Set(L.flatMap(b=>b.p)).size;
- $('bn').textContent=L.length?`${L.length} zenekar, ${gigs} koncert`:'';
+function drawBands(){const V=VW[view];$('bq').placeholder=V.ph;$('bq').setAttribute('aria-label',V.ph);const L=bandList(),gigs=new Set(L.flatMap(b=>b.p)).size;
+ $('bn').textContent=L.length?`${L.length} ${V.one}, ${gigs} ${V.ev}`:'';
  $('bl').innerHTML=L.length?L.map(b=>{const ys=b.p.map(e=>e.date.slice(0,4)).filter(Boolean),a=ys.at(-1),z=ys[0],on=bsel==b.k,vs=[...new Set(b.p.map(vname).filter(Boolean))],u=encodeURIComponent(b.n);
-  return `<div class="band" style="--c:var(--koncert)"><strong title="${b.p.length} koncert">${b.p.length}</strong><div class="body"><button class="hd" data-act="band" data-id="${esc(b.k)}" aria-expanded="${on}"><b>${esc(b.n)}</b><span>${esc([a==z?a:a+'–'+z,vs.slice(0,2).join(' · ')+(vs.length>2?` és még ${vs.length-2} helyszín`:'')].filter(Boolean).join(' · '))}</span></button>
-${on?`<div class="more"><div>${b.g.map(e=>`<div class="gig"><span>${esc([e.date.slice(0,4)&&e.date.slice(0,4)+'.',fmt(e)].filter(Boolean).join(' ')||'dátum nélkül')}</span><span><button data-act="gig" data-id="${esc(e.id)}">${esc(norm(e.title)==b.k?vname(e)||e.title:e.title+(vname(e)?', '+vname(e):''))}</button>${e.date>today()?' <span class="hint">tervezett</span>':''}</span>${e.links.length?`<div class="links">${e.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(lname(l))}</a>`).join('')}</div>`:''}</div>`).join('')}</div>
-<div class="row"><button class="b" data-act="newgig" data-id="${esc(b.n)}">Új koncert felvétele</button></div><div class="links" style="padding:0"><span style="padding:4px 0;color:var(--mut)">Keresés itt:</span><a href="https://www.youtube.com/results?search_query=${u}" target="_blank" rel="noopener">YouTube</a><a href="https://www.setlist.fm/search?query=${u}" target="_blank" rel="noopener">setlist.fm</a><a href="https://www.google.com/search?q=${u}" target="_blank" rel="noopener">Google</a></div></div>`:''}</div></div>`}).join('')
- :`<p style="margin-top:20px">${bq?'Ilyen nevű zenekart nem találtam a koncertjeid között.':'Még nincs koncert a naplódban. Vegyél fel egyet, és itt megjelenik a zenekar.'}</p>`}
-function setView(v){view=v;sel=null;try{history.replaceState(null,'',v?'#zenekarok':location.pathname)}catch{}render();moved=false;autofit()}
+  return `<div class="band" style="--c:var(--${V.type})"><strong title="${b.p.length} ${V.ev}">${b.p.length}</strong><div class="body"><button class="hd" data-act="band" data-id="${esc(b.k)}" aria-expanded="${on}"><b>${esc(b.n)}</b><span>${esc([a==z?a:a+'–'+z,vs.slice(0,2).join(' · ')+(vs.length>2?` és még ${vs.length-2} helyszín`:'')].filter(Boolean).join(' · '))}</span></button>
+${on?`<div class="more"><div>${b.g.map(e=>`<div class="gig"><span>${esc([e.date.slice(0,4)&&e.date.slice(0,4)+'.',fmt(e)].filter(Boolean).join(' ')||'dátum nélkül')}</span><span><button data-act="gig" data-id="${esc(e.id)}">${esc(norm(e.title)==b.k?vname(e)||e.title:e.title+(vname(e)?', '+vname(e):''))}</button>${view=='cs'&&e.detail?` <b style="color:var(--c)">${esc(e.detail)}</b>`:''}${e.date>today()?' <span class="hint">tervezett</span>':''}</span>${e.links.length?`<div class="links">${e.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(lname(l))}</a>`).join('')}</div>`:''}</div>`).join('')}</div>
+<div class="row"><button class="b" data-act="newgig" data-id="${esc(b.n)}">${V.add}</button></div><div class="links" style="padding:0"><span style="padding:4px 0;color:var(--mut)">Keresés itt:</span><a href="https://www.youtube.com/results?search_query=${u}" target="_blank" rel="noopener">YouTube</a>${view=='z'?`<a href="https://www.setlist.fm/search?query=${u}" target="_blank" rel="noopener">setlist.fm</a>`:''}<a href="https://www.google.com/search?q=${u}" target="_blank" rel="noopener">Google</a></div></div>`:''}</div></div>`}).join('')
+ :`<p style="margin-top:20px">${bq?V.none:V.empty}</p>`}
+function setView(v){view=v;sel=null;try{history.replaceState(null,'',v?'#'+VW[v].hash:location.pathname)}catch{}render();moved=false;autofit()}
 
 /* lista */
-const match=e=>!off.has(e.type)&&(!q||norm([e.title,e.detail,e.note,e.who,e.date,...e.places.map(p=>p.name)].join(' ')).includes(q));
+const match=e=>!off.has(e.type)&&(!q||norm([e.title,e.detail,e.teams,e.note,e.who,e.date,...e.places.map(p=>p.name)].join(' ')).includes(q));
 const shown=()=>(view?[...new Set(bandList().filter(b=>!bsel||b.k==bsel).flatMap(b=>b.g))]:items.filter(match)).sort((a,b)=>(a.date<b.date?-1:a.date>b.date?1:a.title.localeCompare(b.title,'hu'))*(asc?1:-1));
 const lname=l=>{if(l.title)return l.title;try{return new URL(l.url).hostname.replace(/^www\./,'')}catch{return l.url}};
 const gmap=e=>{const p=e.places.find(has);return p?[['Google Maps','https://www.google.com/maps/search/?api=1&query='+(p.city?encodeURIComponent(p.name):p.lat+','+p.lon)]]:[]};
@@ -675,11 +682,11 @@ function evHtml(e){const on=sel==e.id,pn=e.places.map(p=>p.name).filter(Boolean)
  return `<article class="ev${on?' on':''}" id="ev-${esc(e.id)}" style="--c:var(--${e.type})"><time>${esc(fmt(e))}</time><div class="dot" title="${T[e.type].n}">${T[e.type].i}</div><div class="body">
 <button class="hd" data-act="sel" data-id="${esc(e.id)}" aria-expanded="${on}"><b>${esc(e.title)}</b><span>${[esc(pn),e.detail&&`<em>${esc(e.detail)}</em>`,e.date>today()&&'tervezett'].filter(Boolean).join(' · ')||T[e.type].n}</span></button>
 ${e.links.length?`<div class="links">${e.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(lname(l))}</a>`).join('')}</div>`:''}
-${on?`<div class="more">${e.who?`<p>Velem volt: ${esc(e.who)}</p>`:''}${e.note?`<p>${esc(e.note)}</p>`:''}
+${on?`<div class="more">${e.type=='sport'&&e.teams&&!teamsOf(e).every(t=>norm(e.title).includes(norm(t)))?`<p>Csapatok: ${esc(teamsOf(e).join(', '))}</p>`:''}${e.who?`<p>Velem volt: ${esc(e.who)}</p>`:''}${e.note?`<p>${esc(e.note)}</p>`:''}
 <div class="row"><button class="b" data-act="edit" data-id="${esc(e.id)}">Szerkesztés</button><button class="b" data-act="del" data-id="${esc(e.id)}">Törlés</button></div>
 <div class="links" style="padding:0"><span style="padding:4px 0;color:var(--mut)">Keresés itt:</span>${searchLinks(e).map(l=>`<a href="${esc(l[1])}" target="_blank" rel="noopener">${l[0]}</a>`).join('')}</div></div>`:''}</div></article>`}
 function render(){
- const any=items.length>0;$('load').hidden=ready||demo;$('empty').hidden=!(ready||demo)||any;$('tabs').hidden=!any;$('tab-t').setAttribute('aria-pressed',!view);$('tab-z').setAttribute('aria-pressed',!!view);$('bar').hidden=!any||!!view;$('bands').hidden=!any||!view;if(any&&view)drawBands();$('demo').hidden=!demo;$('exp').hidden=!dl||!any||demo;
+ const any=items.length>0;$('load').hidden=ready||demo;$('empty').hidden=!(ready||demo)||any;$('tabs').hidden=!any;$('tab-t').setAttribute('aria-pressed',!view);$('tab-z').setAttribute('aria-pressed',view=='z');$('tab-cs').setAttribute('aria-pressed',view=='cs');$('bar').hidden=!any||!!view;$('bands').hidden=!any||!view;if(any&&view)drawBands();$('demo').hidden=!demo;$('exp').hidden=!dl||!any||demo;
  const list=shown(),all=[...items],cs=countries(all);
  const yrs=all.map(e=>+e.date.slice(0,4)).filter(Boolean);
  $('stat').textContent=any?[all.length+' esemény',cs.length?cs.length+' ország':'',yrs.length?Math.min(...yrs)+' óta':''].filter(Boolean).join(', '):'';$('stat').title=cs.map(cname).sort((a,b)=>a.localeCompare(b,'hu')).join(', ');
@@ -763,13 +770,14 @@ function select(id,scroll){if(view){view='';try{history.replaceState(null,'',loc
 
 /* szerkesztő */
 let ed=null;
-function readEd(){if(!ed)return;const f=$('edf');for(const k of['title','date','end','detail','who','note'])ed[k]=$('e-'+k).value.trim();ed.type=f.querySelector('[data-t][aria-pressed=true]')?.dataset.t||ed.type;
+function readEd(){if(!ed)return;const f=$('edf');for(const k of['title','date','end','detail','who','note'])ed[k]=$('e-'+k).value.trim();if($('e-teams'))ed.teams=$('e-teams').value.trim();ed.type=f.querySelector('[data-t][aria-pressed=true]')?.dataset.t||ed.type;
  f.querySelectorAll('.pl input').forEach((x,i)=>{const n=x.value.trim(),p=ed.places[i];if(p.name!=n){const g=known(n)||geo(n);ed.places[i]=p.pick&&(!g||g.city)?{...p,name:n}:{name:n,...g,...(ed.id&&has(p)&&!p.city?{prev:{lat:p.lat,lon:p.lon}}:{})}}});
  ed.links=[...f.querySelectorAll('.lk')].map(r=>({url:r.children[0].value.trim(),title:r.children[1].value.trim()}))}
 function drawEd(){const e=ed;$('edf').innerHTML=`<h2 id="edt">${e.id?'Esemény szerkesztése':'Új esemény'}</h2>
 <div class="seg" role="group" aria-label="Típus">${TK.map(t=>`<button type="button" class="chip" style="--c:var(--${t})" data-t="${t}" aria-pressed="${e.type==t}">${T[t].i}${T[t].n}</button>`).join('')}</div>
 <label class="f">Cím<input id="e-title" autocomplete="off" value="${esc(e.title)}" placeholder="${{utazas:'Hétvége Prágában',sport:'Magyarország – Portugália',tura:'Rysy csúcstúra',koncert:'Az előadó neve',egyeb:''}[e.type]}"></label>
 <div class="g2"><label class="f">Mikor<input id="e-date" value="${esc(e.date)}" placeholder="2024-07-15" autocomplete="off"><small>Elég az év vagy az év és hónap is: 2009, 2009-08</small></label><label class="f">Meddig<input id="e-end" value="${esc(e.end)}" placeholder="Többnapos eseménynél" autocomplete="off"></label></div>
+${e.type=='sport'?`<label class="f">Csapatok<input id="e-teams" autocomplete="off" value="${esc(e.teams||'')}" placeholder="Ferencváros, Újpest"><small>Vesszővel elválasztva, versenynél üresen hagyható</small></label>`:''}
 <div class="f">${e.type=='koncert'||e.type=='sport'?'Helyszín':'Hely'}<div>${e.places.map((p,i)=>`<div class="pl"><input class="wide" id="e-p${i}" value="${esc(p.name)}" aria-label="${i+1}. hely" placeholder="${{koncert:'Budapest, A38',sport:'Budapest, Puskás Aréna',tura:'Csúcs vagy település'}[e.type]||'Település vagy helyszín'}" autocomplete="off"><button type="button" class="b" data-find="${i}">Keresés</button><button type="button" class="b" data-pick="${i}">Térképen</button><button type="button" class="b" data-rmp="${i}" aria-label="Hely törlése">×</button><small class="${has(p)&&!p.city?'ok':''}">${pst(p)}</small><div class="hits">${hitsHtml(p,i)}</div></div>`).join('')}<button type="button" class="b" data-addp>${e.places.length?'További megálló':'Hely megadása'}</button></div></div>
 <div class="g2"><label class="f"><span id="e-dl">${T[e.type].d}</span><input id="e-detail" autocomplete="off" value="${esc(e.detail)}"></label><label class="f">Kivel voltam<input id="e-who" autocomplete="off" value="${esc(e.who)}"></label></div>
 <div class="f">Linkek<div>${e.links.map((l,i)=>`<div class="lk"><input id="e-u${i}" type="url" value="${esc(l.url)}" placeholder="https://" aria-label="Link címe"><input id="e-n${i}" value="${esc(l.title)}" placeholder="Felirat" aria-label="Link felirata"><button type="button" class="b" data-rml="${i}" aria-label="Link törlése">×</button></div>`).join('')}<button type="button" class="b" data-addl>Link hozzáadása</button></div></div>
@@ -779,7 +787,7 @@ const hitsHtml=(p,i)=>p.hits?(p.hits=='busy'?'<span class="hint">Keresés…</sp
 function rowUp(i){const r=$('edf').querySelectorAll('.pl')[i],p=ed?.places[i];if(!r||!p)return;const m=r.querySelector('small');m.textContent=pst(p);m.className=has(p)&&!p.city?'ok':'';r.querySelector('.hits').innerHTML=hitsHtml(p,i)}
 async function findPlace(i){readEd();const p=ed.places[i];if(!p?.name||p.hits=='busy')return;p.hits='busy';rowUp(i);try{p.hits=(await db.search(p.name)).hits}catch{p.hits='err'}const j=ed?ed.places.indexOf(p):-1;if(j>=0)rowUp(j)}
 const pst=p=>has(p)&&p.city?'Csak a várost ismerem fel. Válassz a találatokból, vagy jelöld ki a térképen.':has(p)?(p.approx?'A térképen, keresővel talált hely. A Keresés vagy a Térképen gombbal pontosíthatod.':'Megvan a térképen'):p.name?'Még nincs a térképen':'';
-function openEd(e,focus){ed=structuredClone(e||{title:'',type:'utazas',date:'',end:'',places:[{name:''}],detail:'',who:'',note:'',links:[]});drawEd();$('ed').showModal();if(!e)$('e-title').focus();if(focus)$(focus).focus()}
+function openEd(e,focus){ed=structuredClone(e||{title:'',teams:'',type:'utazas',date:'',end:'',places:[{name:''}],detail:'',who:'',note:'',links:[]});if(ed.type=='sport'&&!ed.teams)ed.teams=teamsOf({teams:'',title:ed.title}).join(', ');drawEd();$('ed').showModal();if(!e)$('e-title').focus();if(focus){const x=$(focus);x.focus();x.setSelectionRange(x.value.length,x.value.length)}}
 $('edf').addEventListener('click',v=>{const b=v.target.closest('button');if(!b)return;const D=b.dataset;
  if('x'in D){ed=null;$('ed').close();return}
  if(D.t){readEd();ed.type=D.t;drawEd();$('edf').querySelector(`[data-t=${D.t}]`).focus()}
@@ -796,7 +804,7 @@ $('edf').addEventListener('keydown',v=>{if(v.key=='Enter'&&v.target.closest('.pl
 $('ed').addEventListener('cancel',()=>ed=null);
 function endPick(p){box.classList.remove('pick');$('pickbar').hidden=true;const i=picking;picking=null;if(p)ed.places[i]={name:ed.places[i].name||p.lat.toFixed(3)+', '+p.lon.toFixed(3),...p,pick:true};drawEd();$('ed').showModal()}
 $('edf').addEventListener('submit',async v=>{v.preventDefault();readEd();const bad=m=>{$('e-err').textContent=m;$('e-err').hidden=false;$('e-err').scrollIntoView({block:'nearest'})};
- const e=structuredClone(ed);if(!e.title)return bad('Adj címet az eseménynek.');
+ const e=structuredClone(ed);e.teams=e.type=='sport'?parts(e.teams||'').join(', '):'';if(!e.title&&e.teams)e.title=parts(e.teams).join(' – ');if(!e.title)return bad(e.type=='sport'?'Adj címet az eseménynek, vagy írd be a csapatokat.':'Adj címet az eseménynek.');
  const d=parseDate(e.date);if(!d?.date||/^\d{4}\D+\d/.test(e.date)&&d.date.length==4&&!d.end)return bad('Írd be a dátumot így: 2024-07-15, 2024-07 vagy 2024.');e.date=d.date;
  if(e.end){const x=parseDate(e.end);if(!x?.date)return bad('A befejezés dátuma nem értelmezhető.');e.end=x.date;if(e.end<e.date)return bad('A befejezés korábbi, mint a kezdés.')}else e.end=d.end;
  e.links=e.links.filter(l=>l.url).map(l=>({...l,url:/^https?:\/\//i.test(l.url)?l.url:'https://'+l.url}));e.places=e.places.filter(p=>p.name);
@@ -809,15 +817,16 @@ const known=n=>{n=norm(n);const p=n&&own().reverse().find(p=>norm(p.name)==n);re
 const tally=(l,k)=>{const m=new Map;for(const t of l){const n=norm(t);if(n)m.has(n)?m.get(n).c++:m.set(n,{t,k,c:1})}return[...m.values()].sort((a,b)=>b.c-a.c)};
 
 function pool(el){const id=el.id,pl=tally(own().map(p=>p.name),'korábbi helyszín');
- if(id=='q')return[...tally(artists(),'előadó'),...tally(items.flatMap(e=>e.places.map(p=>p.name)),'helyszín'),...tally(items.filter(e=>e.type!='koncert').map(e=>e.title),'esemény')];
+ if(id=='q')return[...tally(artists(),'előadó'),...tally(teams(),'csapat'),...tally(items.flatMap(e=>e.places.map(p=>p.name)),'helyszín'),...tally(items.filter(e=>e.type!='koncert').map(e=>e.title),'esemény')];
  if(id=='e-who')return tally(items.flatMap(e=>parts(e.who)),'');
  const t=$('edf').querySelector('[data-t][aria-pressed=true]')?.dataset.t;
  if(id=='e-title')return t=='koncert'?tally(artists(),'korábbi előadó'):tally(items.filter(e=>e.type==t).map(e=>e.title),'');
+ if(id=='e-teams')return tally(teams(),'korábbi csapat');
  if(id=='e-detail')return t=='koncert'?tally(artists(),'korábbi előadó'):[];
  if(/^e-p\d+$/.test(id)){const s=new Set(pl.map(p=>norm(p.t)));return[...pl,...gaz.filter(g=>!s.has(norm(g.name))).map(g=>({t:g.name,k:g.t==4?'helyszín':''}))]}
  return null}
 const sug=document.createElement('div');sug.id='sug';sug.hidden=true;sug.setAttribute('role','listbox');let sEl=null,sL=[],sI=-1;
-const multi=el=>el.id=='e-who'||el.id=='e-detail',seg=el=>multi(el)?el.value.slice(el.value.search(/[^,;]*$/)):el.value;
+const multi=el=>el.id=='e-who'||el.id=='e-detail'||el.id=='e-teams',seg=el=>multi(el)?el.value.slice(el.value.search(/[^,;]*$/)):el.value;
 const sHide=()=>{sug.hidden=true;sL=[];sI=-1;sEl?.removeAttribute('aria-activedescendant');sEl=null};
 function sShow(el){const P=pool(el);if(!P)return;const n=norm(seg(el));if(!n)return sHide();const w=n.split(' ');
  const have=multi(el)?new Set(parts(el.value.slice(0,el.value.length-seg(el).length)).map(norm)):new Set;
@@ -834,7 +843,7 @@ document.addEventListener('keydown',e=>{if(!sEl)return;if(e.key=='ArrowDown'||e.
  else if(e.key=='Enter'&&sI>=0){e.preventDefault();e.stopPropagation();sPick(sI)}else if(e.key=='Escape'){e.preventDefault();e.stopPropagation();sHide()}else if(e.key=='Enter')sHide()},true);
 
 /* import / export */
-const ROLES=[['title','Cím',/^(cim|nev|esemeny|megnevezes|program|title|event|name|meccs|koncert|eloado|tura|ut|utazas)\b/],['type','Típus',/^(tipus|kategoria|fajta|jelleg|type|category)/],['date','Dátum',/^(datum|mikor|kezd|indulas|ev\b|idopont|ido|date|start|tol\b|year|mettol)/],['end','Vége',/^(vege|meddig|befejez|erkezes|hazaerk|end|ig\b|zaras)/],['place','Hely',/^(hely|varos|telepules|uticel|cel\b|hova|hol|place|location|city|orszag|allomas|megallo)/],['coords','Koordináták',/^(koordinat|gps|coord)/],['lat','Szélesség',/^(szelesseg|lat)/],['lon','Hosszúság',/^(hosszusag|lon|lng)/],['detail','Eredmény, részlet',/^(eredmeny|reszlet|tav\b|km\b|fellep|result|detail)/],['who','Kivel',/^(kivel|resztvev|tarsasag|with|who)/],['note','Jegyzet',/^(jegyzet|megjegyzes|leiras|note|comment|description)/],['link','Link',/^(link|url|web|hivatkozas)/]];
+const ROLES=[['title','Cím',/^(cim|nev|esemeny|megnevezes|program|title|event|name|meccs|koncert|eloado|tura|ut|utazas)\b/],['type','Típus',/^(tipus|kategoria|fajta|jelleg|type|category)/],['date','Dátum',/^(datum|mikor|kezd|indulas|ev\b|idopont|ido|date|start|tol\b|year|mettol)/],['end','Vége',/^(vege|meddig|befejez|erkezes|hazaerk|end|ig\b|zaras)/],['place','Hely',/^(hely|varos|telepules|uticel|cel\b|hova|hol|place|location|city|orszag|allomas|megallo)/],['coords','Koordináták',/^(koordinat|gps|coord)/],['lat','Szélesség',/^(szelesseg|lat)/],['lon','Hosszúság',/^(hosszusag|lon|lng)/],['detail','Eredmény, részlet',/^(eredmeny|reszlet|tav\b|km\b|fellep|result|detail)/],['teams','Csapatok (vagy hazai)',/^(csapat|hazai|team|home)/],['away','Vendégcsapat',/^(vendeg|ellenfel|away|opponent)/],['who','Kivel',/^(kivel|resztvev|tarsasag|with|who)/],['note','Jegyzet',/^(jegyzet|megjegyzes|leiras|note|comment|description)/],['link','Link',/^(link|url|web|hivatkozas)/]];
 const typeOf=s=>{s=norm(s);return !s?null:/koncert|fesztival|zene|concert/.test(s)?'koncert':/tura|kirandul|hegy|hik/.test(s)?'tura':/sport|meccs|merkozes|verseny|futas|foci|kezi|forma|bringa|maraton|match/.test(s)?'sport':/ut\b|utaz|nyaral|varosnez|travel|trip/.test(s)?'utazas':'egyeb'};
 let im=null;
 const lib=()=>window.XLSX?Promise.resolve():load('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
@@ -845,12 +854,12 @@ function pickSheet(name){im.sheet=name;im.rows=sheetRows(im.wb.Sheets[name]);con
  im.map={};for(const [k,,re] of ROLES){const i=hd.findIndex((c,j)=>re.test(norm(c.w))&&!Object.values(im.map).includes(j));if(i>=0)im.map[k]=i}}
 function build(){const m=im.map,seen=new Set(items.map(key));im.out=[];im.dup=0;im.bad=0;
  for(const r of im.rows.slice(im.head+1)){const c=k=>m[k]==null?{v:'',w:''}:r[m[k]]||{v:'',w:''},s=k=>c(k).w;
-  const pl=s('place').split(/\s*(?:;|→|->|\n)\s*/).filter(Boolean),title=s('title')||pl.join(', ');if(!title){im.bad++;continue}
+  const pl=s('place').split(/\s*(?:;|→|->|\n)\s*/).filter(Boolean),tm=[s('teams'),s('away')].filter(Boolean).join(', '),title=s('title')||parts(tm).join(' – ')||pl.join(', ');if(!title){im.bad++;continue}
   const dv=c('date'),d=parseDate(typeof dv.v=='number'?dv.v:dv.w),ev=c('end'),en=parseDate(typeof ev.v=='number'?ev.v:ev.w);
   const num=k=>{const x=parseFloat(s(k).replace(',','.'));return s(k)&&Number.isFinite(x)?x:null},co=s('coords').split(/[;\n]/).map(x=>{const n=x.match(/-?\d+(?:\.\d+)?/g);return n?.length==2?{lat:+n[0],lon:+n[1]}:null});
   const places=pl.map((n,i)=>({name:n,...(co[i]||(i==0&&num('lat')!=null&&num('lon')!=null?{lat:num('lat'),lon:num('lon')}:known(n)||geo(n)))}));
   const links=[...new Set([...r.map(x=>x.l),...(s('link').match(/(?:https?:\/\/|www\.)[^\s,;]+/gi)||[])].filter(u=>u&&/^(https?:|www\.)/i.test(u)).map(u=>/^www/i.test(u)?'https://'+u:u))].map(url=>({title:'',url}));
-  const e=clean(newId(),{title,type:typeOf(s('type'))||im.def,date:d?.date||'',end:en?.date&&en.date>(d?.date||'')?en.date:d?.end||'',places,detail:s('detail'),who:s('who'),note:s('note'),links});
+  const e=clean(newId(),{title,type:typeOf(s('type'))||(tm?'sport':im.def),date:d?.date||'',end:en?.date&&en.date>(d?.date||'')?en.date:d?.end||'',places,teams:tm,detail:s('detail'),who:s('who'),note:s('note'),links});
   if(seen.has(key(e))){im.dup++;continue}seen.add(key(e));im.out.push(e)}}
 const key=e=>norm(e.title)+'|'+e.date+'|'+norm(e.places[0]?.name);
 function drawIm(){const f=$('imf');if(!im){f.innerHTML=`<h2 id="imt">Import Excelből</h2><p style="margin:0">Válaszd ki a táblázatot (.xlsx, .xls vagy .csv). Soronként egy esemény legyen; több megállót egy cellában pontosvesszővel válassz el.</p><label class="f">Fájl<input type="file" id="i-file" accept=".xlsx,.xls,.csv,.ods"></label><p class="err" id="i-err" role="alert" hidden></p><div class="foot">${dl?'<button type="button" class="b" data-tpl>Üres sablon letöltése</button>':''}<button type="button" class="b" data-x>Mégse</button></div>`;return}
@@ -866,10 +875,10 @@ $('imf').addEventListener('change',async v=>{const t=v.target,er=m=>{$('i-err').
    if(csv){let s=new TextDecoder('utf-8').decode(b);if(s.includes('\ufffd'))s=new TextDecoder('windows-1250').decode(b);wb=XLSX.read(s,{type:'string',raw:true})}else wb=XLSX.read(new Uint8Array(b),{type:'array'});
    im={wb,file:f.name,def:'utazas'};pickSheet(wb.SheetNames.find(n=>wb.Sheets[n]['!ref'])||wb.SheetNames[0]);drawIm()}catch(x){console.warn(x);im=null;er('Ezt a fájlt nem tudtam megnyitni. Mentsd el .xlsx formátumban, és próbáld újra.')}return}
  if(t.id=='i-sheet')pickSheet(t.value);else if(t.id=='i-def')im.def=t.value;else if(t.dataset.role){t.value===''?delete im.map[t.dataset.role]:im.map[t.dataset.role]=+t.value}else return;const id=t.id;drawIm();$(id)?.focus()});
-$('imf').addEventListener('click',v=>{const D=v.target.closest('button')?.dataset;if(!D)return;if('x'in D){$('im').close();im=null}if('back'in D){im=null;drawIm()}if('tpl'in D)xl('esemenyek-sablon.xlsx',[{title:'Hétvége Prágában',type:'utazas',date:'2015-10-23',end:'2015-10-25',places:[{name:'Prága'}],detail:'',who:'',note:'Példasor, törölhető',links:[]},{title:'Magyarország – Portugália',type:'sport',date:'2016-06-22',end:'',places:[{name:'Lyon'}],detail:'3:3',who:'',note:'Példasor, törölhető',links:[{url:'https://en.wikipedia.org/wiki/UEFA_Euro_2016_Group_F'}]}])});
+$('imf').addEventListener('click',v=>{const D=v.target.closest('button')?.dataset;if(!D)return;if('x'in D){$('im').close();im=null}if('back'in D){im=null;drawIm()}if('tpl'in D)xl('esemenyek-sablon.xlsx',[{title:'Hétvége Prágában',type:'utazas',date:'2015-10-23',end:'2015-10-25',places:[{name:'Prága'}],detail:'',who:'',note:'Példasor, törölhető',links:[]},{title:'Magyarország – Portugália',type:'sport',date:'2016-06-22',end:'',places:[{name:'Lyon'}],teams:'Magyarország, Portugália',detail:'3:3',who:'',note:'Példasor, törölhető',links:[{url:'https://en.wikipedia.org/wiki/UEFA_Euro_2016_Group_F'}]}])});
 $('imf').addEventListener('submit',async v=>{v.preventDefault();if(!im)return;const o=im.out,b=$('i-go');b.disabled=true;try{await save(o,n=>b.textContent=`${n} / ${o.length} mentve`);$('im').close();im=null;moved=false;autofit();toast(o.length+' esemény importálva')}catch(x){$('i-err').textContent=errText(x)+' Ami már bekerült, azt újrapróbáláskor kihagyom.';$('i-err').hidden=false;b.disabled=false;b.textContent='Újrapróbálás';setTimeout(()=>im&&build(),500)}});
-async function xl(name,list){try{await lib();const rows=[['Cím','Típus','Dátum','Vége','Hely','Koordináták','Eredmény, részlet','Kivel','Jegyzet','Link'],...list.map(e=>[e.title,T[e.type].n,e.date,e.end,e.places.map(p=>p.name).join('; '),e.places.some(has)?e.places.map(p=>has(p)?p.lat+' '+p.lon:'').join('; '):'',e.detail,e.who,e.note,e.links.map(l=>l.url).join('\n')])];
- const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[30,10,12,12,28,20,22,20,34,44].map(wch=>({wch}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Események');await dl.save({filename:name,data:new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})])})}catch(e){if(e?.code!='declined')toast('A letöltés most nem sikerült.')}}
+async function xl(name,list){try{await lib();const rows=[['Cím','Típus','Dátum','Vége','Hely','Koordináták','Eredmény, részlet','Csapatok','Kivel','Jegyzet','Link'],...list.map(e=>[e.title,T[e.type].n,e.date,e.end,e.places.map(p=>p.name).join('; '),e.places.some(has)?e.places.map(p=>has(p)?p.lat+' '+p.lon:'').join('; '):'',e.detail,e.teams||'',e.who,e.note,e.links.map(l=>l.url).join('\n')])];
+ const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[30,10,12,12,28,20,22,26,20,34,44].map(wch=>({wch}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Események');await dl.save({filename:name,data:new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})])})}catch(e){if(e?.code!='declined')toast('A letöltés most nem sikerült.')}}
 
 /* helykeresés: a szerver az OpenStreetMapből kérdezi le, másodpercenként egyet */
 async function geocode(){const all=missing();if(!all.length||geoOff.busy)return;geoOff.busy=true;render();let n=0;
@@ -885,10 +894,10 @@ document.addEventListener('click',async v=>{const b=v.target.closest('[data-act]
  if(a=='export')xl('merre-jartam-'+today()+'.xlsx',[...items].sort((x,y)=>x.date<y.date?-1:1));
  if(a=='sel'){if(sel==id){sel=null;render()}else select(id);$('ev-'+id)?.querySelector('.hd').focus({preventScroll:true})}
  if(a=='type'){const on=TK.filter(t=>items.some(e=>e.type==t));off.has(id)?off.delete(id):off.size||on.length<2?off.add(id):on.forEach(t=>t!=id&&off.add(t));if(on.every(t=>off.has(t)))off.clear();store.set('mj-off',[...off]);render();$('chip-'+id)?.focus()}
- if(a=='view'){bsel=null;setView(id?'z':'')}
+ if(a=='view'){bsel=null;bq='';$('bq').value='';setView(Object.keys(VW).find(k=>VW[k].hash==id)||'')}
  if(a=='band'){bsel=bsel==id?null:id;render();[...document.querySelectorAll('[data-act=band]')].find(x=>x.dataset.id==id)?.focus({preventScroll:true});const P=allPts();if(Z&&P.length)go(fitTo(P,bsel&&P.length==1?9000:2000))}
- if(a=='gig'){const e=items.find(x=>x.id==id);if(e){off.delete('koncert');if(!match(e)){q='';$('q').value=''}select(id,true)}}
- if(a=='newgig')openEd({title:id,type:'koncert',date:'',end:'',places:[{name:''}],detail:'',who:'',note:'',links:[]},'e-date');
+ if(a=='gig'){const e=items.find(x=>x.id==id);if(e){off.delete(e.type);if(!match(e)){q='';$('q').value=''}select(id,true)}}
+ if(a=='newgig')openEd({title:view=='z'?id:'',teams:view=='cs'?id+', ':'',type:VW[view].type,date:'',end:'',places:[{name:''}],detail:'',who:'',note:'',links:[]},view=='z'?'e-date':'e-teams');
  if(a=='order'){asc=!asc;store.set('mj-asc',asc);render()}
  if(a=='year')$('y-'+id)?.scrollIntoView();
  if(a=='demo'){demo=true;items=structuredClone(DEMO);sel=null;moved=false;render();autofit()}if(a=='demooff')endDemo();
