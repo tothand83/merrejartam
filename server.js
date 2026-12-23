@@ -81,7 +81,7 @@ async function links(b) {
   const ev = { type: b?.type === 'sport' ? 'sport' : 'koncert', sport: str(b?.sport, 20), date: str(b?.date, 10), place: str(b?.place, 120), score: str(b?.score, 40), names: (Array.isArray(b?.names) ? b.names : []).map(x => str(x, 80)).filter(Boolean).slice(0, 3) };
   if (!/^\d{4}(-\d\d){0,2}$/.test(ev.date) || !ev.names.length) throw Object.assign(new Error('hiányos adatok'), { status: 400 });
   const k = JSON.stringify({ ...ev, score: '' }), c = linkCache.get(k);
-  if (c && c.until > Date.now()) return c.hits;
+  if (c && c.until > Date.now() && !b.fresh) return c.hits;
   const hits = await findLinks(ev, LINK_KEY);
   if (linkCache.size > 1000) linkCache.clear();
   linkCache.set(k, { hits, until: Date.now() + (hits.length ? 30 : 1) * 864e5 });

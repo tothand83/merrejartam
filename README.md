@@ -20,7 +20,7 @@ Sporteseménynél és koncertnél a szerkesztő beszámolókat, videókat és se
 1. Regisztrálj a https://tavily.com oldalon, és másold ki az API-kulcsot (`tvly-…`).
 2. Renderen: **Environment → Add Environment Variable**, név `TAVILY_API_KEY`, érték a kulcs.
 
-Egy keresés 2 kreditet használ. A csapatok vagy fellépők neve, a dátum, a hely és az eredmény megy el a keresőnek.
+Egy keresés sporteseménynél 3, koncertnél 2 kreditet használ. A csapatok vagy fellépők neve, a dátum, a hely és az eredmény megy el a keresőnek.
 
 ## Futtatás a saját gépen
 
