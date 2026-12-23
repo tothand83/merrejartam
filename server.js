@@ -12,6 +12,8 @@ const DATA = process.env.DATA_DIR || path.join(ROOT, 'data');
 const PASSWORD = process.env.APP_PASSWORD || '';
 const GUEST = process.env.GUEST_PASSWORD || ''; // nem kötelező: csak olvasó belépés, a privát jegyzetek nélkül
 const PROD = !!process.env.RENDER || process.env.NODE_ENV === 'production';
+const PRIVATE = process.env.PRIVATE_PASSWORD || ''; // a privát jegyzetek külön jelszava
+if (PRIVATE && (PRIVATE === PASSWORD || PRIVATE === GUEST)) { console.error('A PRIVATE_PASSWORD legyen más, mint a belépési jelszavak.'); process.exit(1); }
 if (GUEST && GUEST === PASSWORD) { console.error('A GUEST_PASSWORD nem lehet ugyanaz, mint az APP_PASSWORD.'); process.exit(1); }
 if (!PASSWORD) { console.error('Hiányzik az APP_PASSWORD környezeti változó, enélkül nem indulok el.'); process.exit(1); }
 
@@ -45,6 +47,13 @@ function authed(req) {
   if (!m || +m[1] <= Date.now() || (m[2] && !GUEST) || !same(m[0].split('=')[1], token(m[1], m[2]))) return '';
   return m[2] ? 'guest' : 'admin';
 }
+// Privát jegyzetek: külön, rövid életű süti. Nélküle csak annyi látszik, hogy van ilyen jegyzet.
+const PRIV_MIN = 30, trash = new Map();
+const privToken = exp => exp + '.' + sign(exp + 'p' + PRIVATE);
+const privUntil = req => { const m = /(?:^|;\s*)mjp=(\d+)\.[\w-]+/.exec(req.headers.cookie || ''); return PRIVATE && m && +m[1] > Date.now() && same(m[0].split('=')[1], privToken(m[1])) ? +m[1] : 0; };
+const privCookie = (v, age) => cookie(v, age).replace(/^mj=/, 'mjp=');
+let privFails = [];
+const view = (all, role, open) => Object.fromEntries(Object.entries(all).map(([k, { priv, ...e }]) => [k, role !== 'admin' || !priv ? e : open ? { ...e, priv, hasPriv: true } : { ...e, hasPriv: true }]));
 let fails = []; // hibás próbálkozások az utolsó 15 percben, összesen
 const blocked = () => (fails = fails.filter(t => t > Date.now() - 9e5)).length >= 20;
 
@@ -120,14 +129,25 @@ const server = http.createServer(async (req, res) => {
       const exp = String(Date.now() + DAYS * 864e5);
       return send(res, 303, '', html, { Location: '/', 'Set-Cookie': cookie(token(exp, role), DAYS * 86400) });
     }
-    if (p === '/logout' && M === 'POST') return send(res, 303, '', html, { Location: '/', 'Set-Cookie': cookie('', 0) });
+    if (p === '/logout' && M === 'POST') return send(res, 303, '', html, { Location: '/', 'Set-Cookie': [cookie('', 0), privCookie('', 0)] });
     const who = authed(req);
     if (!who) return p.startsWith('/api/') ? send(res, 401, { error: 'login' }) : login(res, p === '/' ? 200 : 404);
 
     if (p === '/' && M === 'GET') return send(res, 200, INDEX, html);
-    if (p === '/api/events' && M === 'GET') return send(res, 200, who === 'admin' ? events : Object.fromEntries(Object.entries(events).map(([k, { priv, ...e }]) => [k, e])));
-    if (p === '/api/config' && M === 'GET') return send(res, 200, { links: !!LINK_KEY && who === 'admin', guest: who !== 'admin' });
+    if (p === '/api/events' && M === 'GET') return send(res, 200, view(events, who, privUntil(req)));
+    if (p === '/api/config' && M === 'GET') return send(res, 200, { links: !!LINK_KEY && who === 'admin', guest: who !== 'admin', priv: !PRIVATE ? 'none' : privUntil(req) ? 'open' : 'locked', until: privUntil(req) });
     if (who !== 'admin') return send(res, 403, { error: 'guest' });
+    if (p === '/api/unlock' && M === 'POST') {
+      if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json' });
+      if (!PRIVATE) return send(res, 503, { error: 'none' });
+      privFails = privFails.filter(t => t > Date.now() - 9e5);
+      if (privFails.length >= 10) return send(res, 429, { error: 'wait' });
+      let pw = ''; try { pw = String(JSON.parse(await read(req, 4096)).password || ''); } catch { }
+      if (!same(pw, PRIVATE)) { privFails.push(Date.now()); return send(res, 403, { error: 'password' }); }
+      const exp = Date.now() + PRIV_MIN * 6e4;
+      return send(res, 200, { until: exp }, undefined, { 'Set-Cookie': privCookie(privToken(String(exp)), PRIV_MIN * 60) });
+    }
+    if (p === '/api/lock' && M === 'POST') return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': privCookie('', 0) });
     if (p === '/api/links' && M === 'POST') {
       if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json' });
       if (!LINK_KEY) return send(res, 503, { error: 'key' });
@@ -143,9 +163,14 @@ const server = http.createServer(async (req, res) => {
       if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json' });
       let d; try { d = JSON.parse(await read(req)); } catch (e) { return send(res, e.status || 400, { error: 'body' }); }
       if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.title !== 'string') return send(res, 400, { error: 'body' });
-      persist({ ...events, [id]: d }); return send(res, 200, { ok: true });
+      const { hasPriv, ...e } = d, old = events[id]?.priv || (hasPriv && !e.priv ? trash.get(id) : '');
+      if (old && !privUntil(req)) {   // zárolva: a meglévő privát jegyzet érintetlen marad
+        if (e.priv && e.priv !== old) return send(res, 423, { error: 'locked' });
+        e.priv = old;
+      } else if (old && !events[id]) e.priv = old;
+      persist({ ...events, [id]: e }); return send(res, 200, { ok: true });
     }
-    if (id && M === 'DELETE') { if (Object.hasOwn(events, id)) { const { [id]: _, ...rest } = events; persist(rest); } return send(res, 200, { ok: true }); }
+    if (id && M === 'DELETE') { if (Object.hasOwn(events, id)) { const { [id]: gone, ...rest } = events; if (gone.priv) trash.set(id, gone.priv); persist(rest); } return send(res, 200, { ok: true }); }
     send(res, 404, { error: 'not found' });
   } catch (e) { console.error(e); if (!res.headersSent) send(res, e.status || 500, { error: 'server' }); }
 });

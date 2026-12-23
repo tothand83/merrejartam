@@ -15,6 +15,8 @@ services:
         value: /data
       - key: APP_PASSWORD    # a Render a létrehozáskor bekéri
         sync: false
+      - key: PRIVATE_PASSWORD  # a privát jegyzetek külön jelszava
+        sync: false
       - key: GUEST_PASSWORD  # nem kötelező: csak olvasó belépés, privát jegyzetek nélkül
         sync: false
       - key: TAVILY_API_KEY  # nem kötelező: automatikus linkjavaslatok (tavily.com)

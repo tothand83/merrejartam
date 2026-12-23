@@ -22,6 +22,10 @@ Sporteseménynél és koncertnél a szerkesztő beszámolókat, videókat és se
 
 Egy keresés sporteseménynél 3, koncertnél 2 kreditet használ. A csapatok vagy fellépők neve, a dátum, a hely és az eredmény megy el a keresőnek.
 
+### Privát jegyzetek
+
+A privát jegyzeteket a rendes belépés sem látja, csak azt, hogy van ilyen. A megnyitásukhoz állítsd be a `PRIVATE_PASSWORD` változót (legyen más, mint a belépési jelszó), majd az esemény részleteinél add meg ezt a jelszót. A feloldás 30 percig él. Beállítás nélkül a privát jegyzetek nem olvashatók. A lemezen és a biztonsági másolatokban a szövegük titkosítás nélkül szerepel, ezeket az éri el, aki a Render-fiókodhoz hozzáfér.
+
 ### Vendégbelépés (nem kötelező)
 
 Ha beállítasz egy `GUEST_PASSWORD` változót, azzal a jelszóval bárki megnézheti a naplót, de nem módosíthatja, és a privát jegyzeteket a szerver el sem küldi neki. A sima jegyzetet és az útitársak nevét viszont látja.

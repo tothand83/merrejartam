@@ -107,6 +107,7 @@ dialog form{padding:20px;display:grid;gap:14px}dialog h2{font-size:32px}
 </style>
 <dialog id="ed" aria-labelledby="edt"><form id="edf" method="dialog" novalidate></form></dialog>
 <dialog id="im" aria-labelledby="imt"><form id="imf" method="dialog" novalidate></form></dialog>
+<dialog id="pw" aria-label="Privát jegyzet megnyitása"><form id="pwf" method="dialog" novalidate></form></dialog>
 <div id="toast" role="status" hidden></div>
 <script>
 // Beépített helynévtár: név(/más név)|szélesség|hosszúság|szint (1 = nagyváros … 4 = helyszín, térképen nem feliratozott)
@@ -577,7 +578,7 @@ async function searchPlace(q){const k=q.trim().toLowerCase();if(placeCache.has(k
  if(!ok)throw{code:'search'};return{hits:[]}}
 const backend={listen(next,error){const go=()=>api('/api/events').then(next,error);go();document.addEventListener('visibilitychange',()=>document.hidden||go());backend.refresh=go},
  set:(id,d)=>api('/api/events/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),
- links:b=>api('/api/links',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),config:()=>api('/api/config'),
+ unlock:password=>api('/api/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})}),lock:()=>api('/api/lock',{method:'POST'}),links:b=>api('/api/links',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),config:()=>api('/api/config'),
  del:id=>api('/api/events/'+id,{method:'DELETE'}),search:q=>searchPlace(q),
  async download({filename,data}){const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}};
 </script>
@@ -661,7 +662,7 @@ const DEMO=[['Hétvége Prágában','utazas','2015-10-23','2015-10-25','Prága',
 const numS=v=>{const x=parseFloat(String(v??'').replace(',','.'));return Number.isFinite(x)&&x>0?String(x):''};
 // a „Munka” és „Síelés” címke utazásnál kategóriává válik
 const cat=d=>{const l=parts(String(d.tags||'')),t=ty(d.type)!='utazas'?'':TR[d.trip]?d.trip:Object.keys(TR).find(k=>l.some(x=>norm(x)==norm(TR[k].n)))||'';return{trip:t,tags:l.filter(x=>!t||norm(x)!=norm(TR[t].n)).join(', ')}};
-const clean=(id,d)=>({id,title:String(d.title||'Névtelen'),type:ty(d.type),date:String(d.date||''),end:String(d.end||''),detail:String(d.detail||''),teams:String(d.teams||''),...cat(d),peaks:String(d.peaks||''),km:numS(d.km),up:numS(d.up),hrs:numS(d.hrs),priv:String(d.priv||''),sport:ty(d.type)=='sport'&&SP[d.sport]?d.sport:'',note:String(d.note||''),who:String(d.who||''),
+const clean=(id,d)=>({id,title:String(d.title||'Névtelen'),type:ty(d.type),date:String(d.date||''),end:String(d.end||''),detail:String(d.detail||''),teams:String(d.teams||''),...cat(d),peaks:String(d.peaks||''),km:numS(d.km),up:numS(d.up),hrs:numS(d.hrs),priv:String(d.priv||''),hasPriv:!!(d.hasPriv||d.priv),sport:ty(d.type)=='sport'&&SP[d.sport]?d.sport:'',note:String(d.note||''),who:String(d.who||''),
  places:(Array.isArray(d.places)?d.places:[]).map(p=>locate({name:String(p?.name||''),...(has(p)?{lat:p.lat,lon:p.lon}:{}),...(p?.approx?{approx:true}:{})})),
  links:(Array.isArray(d.links)?d.links:[]).filter(l=>/^https?:\/\//i.test(l?.url)).map(l=>({title:String(l.title||''),url:String(l.url)}))});
 const body=({id,...r})=>r;
@@ -672,7 +673,7 @@ async function save(list,progress){
   try{await w()}catch(x){if(x?.code!='unavailable'&&x?.code!='resource_exhausted')throw x;await new Promise(r=>setTimeout(r,1200+Math.random()*1500));await w()}
   progress?.(++n)}};
  try{await Promise.all([run(),run(),run()])}finally{await db.refresh()}}
-const errText=e=>'Nem sikerült menteni. Próbáld újra egy kicsit később.';
+const errText=e=>e?.status==423?'A privát jegyzet közben zárolódott. Másold ki a szövegét, majd oldd fel újra az esemény részleteinél.':'Nem sikerült menteni. Próbáld újra egy kicsit később.';
 async function del(id){const e=items.find(x=>x.id==id);if(!e)return;try{if(demo||!db){items=items.filter(x=>x.id!=id);render()}else{await db.del(id);await db.refresh()};if(sel==id)sel=null;
  toast('Törölve: '+e.title,'Visszavonás',()=>save([e]).catch(x=>toast(errText(x))))}catch(x){toast(errText(x))}}
 let tt;function toast(m,b,fn){const t=$('toast');t.textContent=m;if(b){const x=document.createElement('button');x.textContent=b;x.onclick=()=>{t.hidden=true;fn()};t.append(x)}t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,b?9000:5000)}
@@ -721,11 +722,14 @@ const lname=l=>{if(l.title)return l.title;try{return new URL(l.url).hostname.rep
 const gmap=e=>{const p=e.places.find(has);return p?[['Google Maps','https://www.google.com/maps/search/?api=1&query='+(p.city?encodeURIComponent(p.name):p.lat+','+p.lon)]]:[]};
 function searchLinks(e){const s=[e.title,e.type=='tura'?'túra':'',e.places[0]?.name,e.date.slice(0,4)].filter(Boolean).join(' '),u=encodeURIComponent(s);
  return[...gmap(e),['Google','https://www.google.com/search?q='+u],['YouTube','https://www.youtube.com/results?search_query='+u],...(e.type=='koncert'?[['setlist.fm','https://www.setlist.fm/search?query='+encodeURIComponent(e.title+' '+e.date.slice(0,4))]]:[])]}
-let privOpen='';
+let privOpen='',privSt='locked',privT=0;
+const privTimer=u=>{clearTimeout(privT);if(u)privT=setTimeout(()=>{privOpen='';privSt='locked';db.refresh()},Math.max(0,u-Date.now())+800)};
+function askPriv(id){if(privSt=='none')return toast('A privát jegyzetek megnyitásához előbb állítsd be a PRIVATE_PASSWORD változót a Renderen.');
+ $('pwf').innerHTML=`<h2>Privát jegyzet</h2><label class="f">Privát jelszó<input id="pw-in" type="password" autocomplete="off"><small>Ez nem a belépési jelszó. A feloldás 30 percig él.</small></label><p class="err" id="pw-err" role="alert" hidden></p><div class="foot"><button type="button" class="b" data-x>Mégse</button><button class="b p" type="submit">Megnyitás</button></div>`;$('pw').dataset.id=id;$('pw').showModal();$('pw-in').focus()}
 function evHtml(e){const on=sel==e.id,pn=short(e.places.map(p=>p.name).filter(Boolean),4),st=[e.km&&e.km+' km',e.up&&e.up+' m szint',e.hrs&&e.hrs+' óra'].filter(Boolean).join(', ');
  return `<article class="ev${on?' on':''}" id="ev-${esc(e.id)}" style="--c:var(--${e.type})"><time>${esc(fmt(e))}</time><div class="dot" title="${kind(e)}">${icon(e)}</div><div class="body">
 <button class="hd" data-act="sel" data-id="${esc(e.id)}" aria-expanded="${on}"><small class="tg">${on?'Bezárás':'Részletek'}<svg viewBox="0 0 12 8" width="12" height="8" fill="none" stroke="currentColor" stroke-width="2"><path d="${on?'M1 7l5-5 5 5':'M1 1l5 5 5-5'}"/></svg></small><b>${esc(e.title)}</b><span>${[esc(pn),e.detail&&`<em>${esc(e.detail)}</em>`,e.date>today()&&'tervezett'].filter(Boolean).join(' · ')||kind(e)}</span></button>
-${on?`<div class="more">${e.type=='sport'&&e.teams&&!teamsOf(e).every(t=>norm(e.title).includes(norm(t)))?`<p>Csapatok: ${esc(teamsOf(e).join(', '))}</p>`:''}${e.places.length>4?`<p>Útvonal: ${esc(e.places.map(p=>p.name).join(' → '))}</p>`:''}${e.peaks?`<p>Csúcsok: ${esc(e.peaks)}</p>`:''}${st?`<p>${esc(st)}</p>`:''}${e.tags?`<p>Címkék: ${esc(e.tags)}</p>`:''}${e.who?`<p>Velem volt: ${esc(e.who)}</p>`:''}${e.note?`<p>${esc(e.note)}</p>`:''}${e.priv?privOpen==e.id?`<div class="note" style="white-space:pre-wrap"><span>${esc(e.priv)}</span><button class="b" data-act="priv" data-id="">Elrejtés</button></div>`:`<div><button class="b" data-act="priv" data-id="${esc(e.id)}">Privát jegyzet megmutatása</button></div>`:''}${e.links.length?`<div><b>Linkek</b><div class="links" style="padding:0">${e.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(lname(l))}</a>`).join('')}</div></div>`:''}
+${on?`<div class="more">${e.type=='sport'&&e.teams&&!teamsOf(e).every(t=>norm(e.title).includes(norm(t)))?`<p>Csapatok: ${esc(teamsOf(e).join(', '))}</p>`:''}${e.places.length>4?`<p>Útvonal: ${esc(e.places.map(p=>p.name).join(' → '))}</p>`:''}${e.peaks?`<p>Csúcsok: ${esc(e.peaks)}</p>`:''}${st?`<p>${esc(st)}</p>`:''}${e.tags?`<p>Címkék: ${esc(e.tags)}</p>`:''}${e.who?`<p>Velem volt: ${esc(e.who)}</p>`:''}${e.note?`<p>${esc(e.note)}</p>`:''}${e.hasPriv?privOpen==e.id&&e.priv?`<div class="note" style="white-space:pre-wrap"><span>${esc(e.priv)}</span><button class="b" data-act="lock">Zárolás</button></div>`:`<div><button class="b" data-act="priv" data-id="${esc(e.id)}">Privát jegyzet megmutatása</button></div>`:''}${e.links.length?`<div><b>Linkek</b><div class="links" style="padding:0">${e.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(lname(l))}</a>`).join('')}</div></div>`:''}
 <div class="row"><button class="b" data-act="edit" data-id="${esc(e.id)}">Szerkesztés</button><button class="b" data-act="del" data-id="${esc(e.id)}">Törlés</button></div>
 <div class="links" style="padding:0"><span style="padding:4px 0;color:var(--mut)">Keresés itt:</span>${searchLinks(e).map(l=>`<a href="${esc(l[1])}" target="_blank" rel="noopener">${l[0]}</a>`).join('')}</div></div>`:''}</div></article>`}
 function render(){
@@ -830,7 +834,7 @@ ${e.type=='tura'||e.type=='utazas'?`<label class="f">Csúcsok<input id="e-peaks"
 <div class="f">Linkek<div>${e.links.map((l,i)=>`<div class="lk"><input id="e-u${i}" type="url" value="${esc(l.url)}" placeholder="https://" aria-label="Link címe"><input id="e-n${i}" value="${esc(l.title)}" placeholder="Felirat" aria-label="Link felirata"><button type="button" class="b" data-rml="${i}" aria-label="Link törlése">×</button></div>`).join('')}<button type="button" class="b" data-addl>Link hozzáadása</button><div id="ls">${lsHtml()}</div></div></div>
 <label class="f">Címkék<input id="e-tags" autocomplete="off" value="${esc(e.tags||'')}" placeholder="Eupolisz, Nászút"></label>
 <label class="f">Jegyzet<textarea id="e-note" rows="4">${esc(e.note)}</textarea></label>
-<label class="f">Privát jegyzet<textarea id="e-priv" rows="2">${esc(e.priv||'')}</textarea><small>Alapból rejtve marad, a keresés nem találja meg, és a vendégbelépés nem látja</small></label><p class="err" id="e-err" role="alert" hidden></p>
+${e.hasPriv&&!e.priv&&e.id?'<div class="f">Privát jegyzet<small>Van mentett privát jegyzet, zárolva. Az esemény részleteinél, a privát jelszóval nyithatod meg. Mentéskor változatlan marad.</small></div>':`<label class="f">Privát jegyzet<textarea id="e-priv" rows="2">${esc(e.priv||'')}</textarea><small>Mentés után csak a külön privát jelszóval olvasható</small></label>`}<p class="err" id="e-err" role="alert" hidden></p>
 <div class="foot"><button type="button" class="b" data-x>Mégse</button><button class="b p" type="submit" id="e-save">Mentés</button></div>`}
 /* linkjavaslatok sporteseményhez és koncerthez */
 let linksOn=false;
@@ -948,7 +952,7 @@ $('imf').addEventListener('change',async v=>{const t=v.target,er=m=>{$('i-err').
 $('imf').addEventListener('click',v=>{const D=v.target.closest('button')?.dataset;if(!D)return;if('x'in D){$('im').close();im=null}if('back'in D){im=null;drawIm()}if('tpl'in D)xl('esemenyek-sablon.xlsx',[{title:'Hétvége Prágában',type:'utazas',date:'2015-10-23',end:'2015-10-25',places:[{name:'Prága'}],detail:'',who:'',note:'Példasor, törölhető',links:[]},{title:'Magyarország – Portugália',type:'sport',sport:'foci',date:'2016-06-22',end:'',places:[{name:'Lyon'}],teams:'Magyarország, Portugália',detail:'3:3',who:'',note:'Példasor, törölhető',links:[{url:'https://en.wikipedia.org/wiki/UEFA_Euro_2016_Group_F'}]}])});
 $('imf').addEventListener('submit',async v=>{v.preventDefault();if(!im)return;const o=im.out,b=$('i-go');b.disabled=true;try{await save(o,n=>b.textContent=`${n} / ${o.length} mentve`);$('im').close();im=null;moved=false;autofit();toast(o.length+' esemény importálva')}catch(x){$('i-err').textContent=errText(x)+' Ami már bekerült, azt újrapróbáláskor kihagyom.';$('i-err').hidden=false;b.disabled=false;b.textContent='Újrapróbálás';setTimeout(()=>im&&build(),500)}});
 async function xl(name,list){try{await lib();const rows=[['Cím','Típus','Út jellege','Sportág','Dátum','Vége','Hely','Koordináták','Eredmény, részlet','Csapatok','Csúcsok','Táv, km','Szint, m','Menetidő, óra','Kivel','Címkék','Jegyzet','Privát jegyzet','Link'],...list.map(e=>[e.title,T[e.type].n,TR[e.trip]?.n||'',SP[e.sport]?.n||'',e.date,e.end,e.places.map(p=>p.name).join('; '),e.places.some(has)?e.places.map(p=>has(p)?p.lat+' '+p.lon:'').join('; '):'',e.detail,e.teams||'',e.peaks||'',e.km||'',e.up||'',e.hrs||'',e.who,e.tags||'',e.note,e.priv||'',e.links.map(l=>l.url).join('\n')])];
- const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[30,10,11,12,12,12,28,20,22,26,26,9,9,12,24,20,34,30,44].map(wch=>({wch}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Események');await dl.save({filename:name,data:new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})])})}catch(e){if(e?.code!='declined')toast('A letöltés most nem sikerült.')}}
+ const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[30,10,11,12,12,12,28,20,22,26,26,9,9,12,24,20,34,30,44].map(wch=>({wch}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Események');if(list.some(e=>e.hasPriv&&!e.priv))toast('A zárolt privát jegyzetek nincsenek benne az exportban. Ha kellenek, előbb oldd fel őket egy eseménynél.');await dl.save({filename:name,data:new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})])})}catch(e){if(e?.code!='declined')toast('A letöltés most nem sikerült.')}}
 
 /* helykeresés: a szerver az OpenStreetMapből kérdezi le, másodpercenként egyet */
 async function geocode(){const all=missing();if(!all.length||geoOff.busy)return;geoOff.busy=true;render();let n=0;
@@ -964,7 +968,8 @@ document.addEventListener('click',async v=>{const b=v.target.closest('[data-act]
  if(a=='export')xl('merre-jartam-'+today()+'.xlsx',[...items].sort((x,y)=>x.date<y.date?-1:1));
  if(a=='sel'){privOpen='';if(sel==id){sel=null;render()}else select(id);$('ev-'+id)?.querySelector('.hd').focus({preventScroll:true})}
  if(a=='type'){const on=TK.filter(t=>items.some(e=>e.type==t));off.has(id)?off.delete(id):off.size||on.length<2?off.add(id):on.forEach(t=>t!=id&&off.add(t));if(on.every(t=>off.has(t)))off.clear();store.set('mj-off',[...off]);render();$('chip-'+id)?.focus()}
- if(a=='priv'){privOpen=id;render()}
+ if(a=='priv'){const e=items.find(x=>x.id==id);if(e?.priv){privOpen=id;render()}else askPriv(id)}
+ if(a=='lock'){privOpen='';try{await db.lock();await db.refresh()}catch(x){toast('A zárolás nem sikerült, próbáld újra.')}privSt='locked';render()}
  if(a=='view'){bsel=null;bq='';$('bq').value='';setView(Object.keys(VW).find(k=>VW[k].hash==id)||'')}
  if(a=='band'){bsel=bsel==id?null:id;render();[...document.querySelectorAll('[data-act=band]')].find(x=>x.dataset.id==id)?.focus({preventScroll:true});const P=allPts();if(Z&&P.length)go(fitTo(P,bsel&&P.length==1?9000:2000))}
  if(a=='gig'){const e=items.find(x=>x.id==id);if(e){off.delete(e.type);if(!match(e)){q='';$('q').value=''}select(id,true)}}
@@ -985,8 +990,12 @@ let qt;$('q').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(()=>{
 $('bq').addEventListener('input',()=>{bq=norm($('bq').value);bsel=null;render();moved=false;autofit()});$('bs').addEventListener('change',render);$('tg').addEventListener('change',()=>{tagF=$('tg').value;render();moved=false;autofit()});$('sf').addEventListener('change',()=>{bsel=null;render();moved=false;autofit()});
 let live=[];function endDemo(){demo=false;items=live;sel=null;moved=false;render();autofit()}
 
+$('pwf').addEventListener('click',v=>{if(v.target.closest('[data-x]'))$('pw').close()});
+$('pw').addEventListener('close',()=>$('pwf').innerHTML='');
+$('pwf').addEventListener('submit',async v=>{v.preventDefault();const id=$('pw').dataset.id;try{const r=await db.unlock($('pw-in').value);privSt='open';privTimer(r.until);privOpen=id;$('pw').close();await db.refresh();render()}
+ catch(x){const m=$('pw-err');if(m){m.textContent=x?.status==429?'Túl sok hibás próbálkozás. Várj 15 percet.':x?.status==403?'Hibás jelszó.':'Most nem sikerült, próbáld újra.';m.hidden=false;$('pw-in').select()}}});
 /* indulás */
-db.config().then(c=>{linksOn=!!c.links;document.body.classList.toggle('guest',!!c.guest);lsDraw()},()=>{});
+db.config().then(c=>{linksOn=!!c.links;privSt=c.priv;privTimer(c.until);document.body.classList.toggle('guest',!!c.guest);lsDraw()},()=>{});
 render();initMap();
 const warn=m=>{$('warn').textContent=m;$('warn').hidden=!m};
 const slow=setTimeout(()=>warn('Az események betöltése a szokásosnál tovább tart.'),10000);
