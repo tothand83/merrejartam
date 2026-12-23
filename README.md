@@ -35,5 +35,5 @@ Majd: http://localhost:3000. Az adatok ilyenkor a `data` mappába kerülnek, ami
 
 ## Külső szolgáltatások
 
-- Térképcsempék és helykeresés: OpenStreetMap, © OpenStreetMap közreműködők (ODbL). A keresett helynevek elmennek a Nominatim szolgáltatásnak.
+- Térképcsempék és helykeresés: OpenStreetMap, © OpenStreetMap közreműködők (ODbL). A keresett helynevek elmennek a Nominatim, találat híján a Photon keresőnek.
 - A d3, topojson-client, SheetJS és a Plotly országhatárai a jsDelivr CDN-ről töltődnek.

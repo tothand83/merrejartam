@@ -42,16 +42,35 @@ function authed(req) {
 let fails = []; // hibás próbálkozások az utolsó 15 percben, összesen
 const blocked = () => (fails = fails.filter(t => t > Date.now() - 9e5)).length >= 20;
 
-/* ---- helykereső: OpenStreetMap Nominatim, legfeljebb 1 kérés/mp ---- */
-const geoCache = new Map(); let queue = Promise.resolve();
-const geocode = q => geoCache.has(q) ? Promise.resolve(geoCache.get(q)) : (queue = queue.catch(() => {}).then(async () => {
-  if (geoCache.has(q)) return geoCache.get(q);
+/* ---- helykereső: OpenStreetMap (Nominatim, legfeljebb 1 kérés/mp; ha nincs találat, Photon) ---- */
+const cache = new Map(); let queue = Promise.resolve();
+const get = async u => {
+  const r = await fetch(u, { headers: { 'User-Agent': `merre-jartam/1.1 (${process.env.RENDER_EXTERNAL_URL || 'sajat hasznalat'})` }, signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error(new URL(u).host + ' ' + r.status);
+  return r.json();
+};
+const uniq = l => [...new Set(l.filter(Boolean))];
+const hit = (name, city, rest, lat, lon) => ({ name: uniq([name || rest[0], city]).join(', '), label: uniq([...rest]).join(', '), lat: +(+lat).toFixed(6), lon: +(+lon).toFixed(6) });
+async function lookup(q) {
+  let out = [], err;
+  try {
+    out = (await get('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q, format: 'jsonv2', limit: '6', addressdetails: '1', 'accept-language': 'hu' })))
+      .map(x => { const a = x.address || {}, city = a.city || a.town || a.village || a.municipality; return hit(x.name, city, String(x.display_name).split(', ').slice(0, 7), x.lat, x.lon); });
+  } catch (e) { err = e; }
+  if (!out.length) try {
+    out = (await get('https://photon.komoot.io/api/?' + new URLSearchParams({ q, limit: '6' }))).features
+      .map(({ properties: a, geometry: g }) => hit(a.name, a.city, [a.name, [a.street, a.housenumber].filter(Boolean).join(' '), a.city, a.country], g.coordinates[1], g.coordinates[0]));
+    err = null;
+  } catch (e) { err ||= e; }
+  if (err) throw err;
+  return out.filter((h, i) => Number.isFinite(h.lat) && Number.isFinite(h.lon) && out.findIndex(o => o.name === h.name && Math.abs(o.lat - h.lat) < .003 && Math.abs(o.lon - h.lon) < .003) === i);
+}
+const search = q => cache.has(q) ? Promise.resolve(cache.get(q)) : (queue = queue.catch(() => {}).then(async () => {
+  if (cache.has(q)) return cache.get(q);
   await new Promise(r => setTimeout(r, 1100));
-  const r = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q, format: 'jsonv2', limit: '1', 'accept-language': 'hu' }),
-    { headers: { 'User-Agent': `merre-jartam/1.0 (${process.env.RENDER_EXTERNAL_URL || 'sajat hasznalat'})` }, signal: AbortSignal.timeout(10000) });
-  if (!r.ok) throw new Error('nominatim ' + r.status);
-  const x = (await r.json())[0], out = x ? { lat: +x.lat, lon: +x.lon } : null;
-  geoCache.set(q, out); return out;
+  const out = await lookup(q);
+  if (cache.size > 2000) cache.clear();
+  cache.set(q, out); return out;
 }));
 
 const page = f => fs.readFileSync(path.join(ROOT, 'public', f));
@@ -85,10 +104,10 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/' && M === 'GET') return send(res, 200, INDEX, html);
     if (p === '/api/events' && M === 'GET') return send(res, 200, events);
-    if (p === '/api/geocode' && M === 'GET') {
+    if (p === '/api/search' && M === 'GET') {
       const q = (url.searchParams.get('q') || '').trim().slice(0, 200);
       if (!q) return send(res, 400, { error: 'q' });
-      try { return send(res, 200, { hit: await geocode(q) }); } catch (e) { console.warn(e.message); return send(res, 502, { error: 'geocode' }); }
+      try { return send(res, 200, { hits: await search(q) }); } catch (e) { console.warn(e.message); return send(res, 502, { error: 'search' }); }
     }
     const id = /^\/api\/events\/([a-zA-Z0-9][\w-]{0,63})$/.exec(p)?.[1];
     if (id && M === 'PUT') {

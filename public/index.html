@@ -85,13 +85,14 @@ dialog{width:min(720px,calc(100% - 20px));max-height:calc(100% - 20px);border:0;
 dialog form{padding:20px;display:grid;gap:14px}dialog h2{font-size:32px}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
 .f{display:grid;gap:4px;font-weight:600;align-content:start}.f input,.f select,.f textarea{font-weight:400}.f small,.hint{font-weight:400;color:var(--mut);font-size:14px}
-.pl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px;margin-bottom:8px}.pl small{grid-column:1/-1;font-size:14px;color:var(--mut)}.pl small.ok{color:var(--tura)}
+.pl{display:flex;flex-wrap:wrap;gap:6px 8px;margin-bottom:12px}.pl input{flex:1 1 230px;width:auto}.pl small{flex:1 0 100%;font-size:14px;color:var(--mut)}.pl small:empty,.hits:empty{display:none}.pl small.ok{color:var(--tura)}
+.hits{flex:1 0 100%;display:grid;gap:4px;font-weight:400}.hits button{display:grid;text-align:start;border:1px solid var(--line);border-radius:6px;background:var(--field);padding:8px 12px;min-height:44px;align-content:center}.hits button:hover{background:var(--soft)}
 .lk{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:8px;margin-bottom:8px}
 .seg{display:flex;flex-wrap:wrap;gap:8px}.foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:var(--bg);padding:12px 0;margin-bottom:-20px;border-top:1px solid var(--line)}
 .err{color:var(--utazas);font-weight:600}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:start;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#10262c;color:#fff;border:1px solid #47666d;border-radius:8px;padding:10px 16px;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100% - 24px);z-index:9}#toast button{border:0;background:none;color:var(--sun);font-weight:600;min-height:32px}
-@media(max-width:480px){header h1{font-size:32px}.ev{grid-template-columns:54px 34px minmax(0,1fr)}.ev::before{left:70px}.ev time{font-size:14px}.b{padding:0 12px}.pl{grid-template-columns:minmax(0,1fr) auto}.pl .wide{grid-column:1/-1}.lk{grid-template-columns:minmax(0,1fr) auto}.lk input:first-child{grid-column:1/-1}}
+@media(max-width:480px){header h1{font-size:32px}.ev{grid-template-columns:54px 34px minmax(0,1fr)}.ev::before{left:70px}.ev time{font-size:14px}.b{padding:0 12px}.lk{grid-template-columns:minmax(0,1fr) auto}.lk input:first-child{grid-column:1/-1}}
 </style>
 <dialog id="ed" aria-labelledby="edt"><form id="edf" method="dialog" novalidate></form></dialog>
 <dialog id="im" aria-labelledby="imt"><form id="imf" method="dialog" novalidate></form></dialog>
@@ -551,7 +552,7 @@ Machu Picchu|-13.163|-72.545|3`;
 const api=async(u,o)=>{let r;try{r=await fetch(u,o)}catch{throw{code:'unavailable'}}if(r.status==401){location.reload();throw{code:'login'}}if(!r.ok)throw{code:'server'};return r.json()};
 const backend={listen(next,error){const go=()=>api('/api/events').then(next,error);go();document.addEventListener('visibilitychange',()=>document.hidden||go());backend.refresh=go},
  set:(id,d)=>api('/api/events/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),
- del:id=>api('/api/events/'+id,{method:'DELETE'}),geocode:q=>api('/api/geocode?q='+encodeURIComponent(q)),
+ del:id=>api('/api/events/'+id,{method:'DELETE'}),search:q=>api('/api/search?q='+encodeURIComponent(q)),
  async download({filename,data}){const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}};
 </script>
 <script>{
@@ -572,8 +573,16 @@ const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return 
 const gaz=[],gidx=new Map();
 for(const l of GAZ.split('\n')){const [n,a,o,t]=l.split('|'),ns=n.split('/'),g={name:ns[0],lat:+a,lon:+o,t:+t};gaz.push(g);for(const x of ns)if(!gidx.has(norm(x)))gidx.set(norm(x),g)}
 $('towns').innerHTML=gaz.map(g=>`<option value="${esc(g.name)}">`).join('');
-const geo=name=>{const f=s=>{const g=gidx.get(norm(s));return g&&{lat:g.lat,lon:g.lon}};
- return f(name)||String(name).split(/[,()]|\s[-–]\s/).map(f).find(Boolean)||null};
+const venues=[...gidx].filter(([n,g])=>g.t==4&&n.length>2);
+// city:true = csak a várost ismerjük fel, a pontos helyszínt keresni kell
+const geo=name=>{const n=norm(name),at=(g,city)=>g?{lat:g.lat,lon:g.lon,...(city?{city:true}:{})}:null;if(!n)return null;
+ if(gidx.has(n))return at(gidx.get(n));
+ const v=venues.find(([x])=>(' '+n+' ').includes(' '+x+' '));if(v)return at(v[1]);
+ const ps=String(name).split(/[,()]|\s[-–]\s/).map(norm).filter(Boolean),hs=ps.map(x=>gidx.get(x)).filter(Boolean);
+ if(hs.length)return at(hs.sort((a,b)=>b.t-a.t)[0],hs.length<ps.length);
+ const w=n.split(' ');for(let i=w.length-1;i>0;i--){const g=gidx.get(w.slice(0,i).join(' '));if(g)return at(g,true)}return null};
+const isTown=p=>gaz.some(g=>g.t<4&&g.lat==p.lat&&g.lon==p.lon);
+const locate=p=>{const g=geo(p.name);return!has(p)?{name:p.name,...g}:g&&isTown(p)&&!(g.lat==p.lat&&g.lon==p.lon&&!g.city)&&(g.city?g.lat==p.lat&&g.lon==p.lon:venues.some(v=>v[1].lat==g.lat&&v[1].lon==g.lon))?{name:p.name,...g}:p};
 const has=p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lon);
 
 /* dátum: 'ÉÉÉÉ' | 'ÉÉÉÉ-HH' | 'ÉÉÉÉ-HH-NN' */
@@ -613,7 +622,7 @@ const DEMO=[['Hétvége Prágában','utazas','2015-10-23','2015-10-25','Prága',
 ['Bakonyi kör','tura','2024-10-12','','Bakonybél','18 km','',[]]].map((a,i)=>({id:'d'+i,title:a[0],type:a[1],date:a[2],end:a[3],places:a[4].split('; ').map(n=>({name:n,...geo(n)})),detail:a[5],note:a[6],who:'',links:a[7].map(l=>({title:l[0],url:l[1]}))}));
 
 const clean=(id,d)=>({id,title:String(d.title||'Névtelen'),type:ty(d.type),date:String(d.date||''),end:String(d.end||''),detail:String(d.detail||''),note:String(d.note||''),who:String(d.who||''),
- places:(Array.isArray(d.places)?d.places:[]).map(p=>({name:String(p?.name||''),...(has(p)?{lat:p.lat,lon:p.lon}:{}),...(p?.approx?{approx:true}:{})})),
+ places:(Array.isArray(d.places)?d.places:[]).map(p=>locate({name:String(p?.name||''),...(has(p)?{lat:p.lat,lon:p.lon}:{}),...(p?.approx?{approx:true}:{})})),
  links:(Array.isArray(d.links)?d.links:[]).filter(l=>/^https?:\/\//i.test(l?.url)).map(l=>({title:String(l.title||''),url:String(l.url)}))});
 const body=({id,...r})=>r;
 const newId=()=>'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -632,8 +641,9 @@ let tt;function toast(m,b,fn){const t=$('toast');t.textContent=m;if(b){const x=d
 const match=e=>!off.has(e.type)&&(!q||norm([e.title,e.detail,e.note,e.who,e.date,...e.places.map(p=>p.name)].join(' ')).includes(q));
 const shown=()=>items.filter(match).sort((a,b)=>(a.date<b.date?-1:a.date>b.date?1:a.title.localeCompare(b.title,'hu'))*(asc?1:-1));
 const lname=l=>{if(l.title)return l.title;try{return new URL(l.url).hostname.replace(/^www\./,'')}catch{return l.url}};
+const gmap=e=>{const p=e.places.find(has);return p?[['Google Maps','https://www.google.com/maps/search/?api=1&query='+(p.city?encodeURIComponent(p.name):p.lat+','+p.lon)]]:[]};
 function searchLinks(e){const s=[e.title,e.type=='tura'?'túra':'',e.places[0]?.name,e.date.slice(0,4)].filter(Boolean).join(' '),u=encodeURIComponent(s);
- return[['Google','https://www.google.com/search?q='+u],['YouTube','https://www.youtube.com/results?search_query='+u],...(e.type=='koncert'?[['setlist.fm','https://www.setlist.fm/search?query='+encodeURIComponent(e.title+' '+e.date.slice(0,4))]]:[])]}
+ return[...gmap(e),['Google','https://www.google.com/search?q='+u],['YouTube','https://www.youtube.com/results?search_query='+u],...(e.type=='koncert'?[['setlist.fm','https://www.setlist.fm/search?query='+encodeURIComponent(e.title+' '+e.date.slice(0,4))]]:[])]}
 function evHtml(e){const on=sel==e.id,pn=e.places.map(p=>p.name).filter(Boolean).join(' → ');
  return `<article class="ev${on?' on':''}" id="ev-${esc(e.id)}" style="--c:var(--${e.type})"><time>${esc(fmt(e))}</time><div class="dot" title="${T[e.type].n}">${T[e.type].i}</div><div class="body">
 <button class="hd" data-act="sel" data-id="${esc(e.id)}" aria-expanded="${on}"><b>${esc(e.title)}</b><span>${[esc(pn),e.detail&&`<em>${esc(e.detail)}</em>`,e.date>today()&&'tervezett'].filter(Boolean).join(' · ')||T[e.type].n}</span></button>
@@ -655,9 +665,9 @@ function render(){
  $('years').innerHTML=h;$('years').hidden=!h;
  $('list').innerHTML=any&&!list.length?'<p style="margin-top:24px">Nincs a szűrésnek megfelelő esemény.</p>':[...by].map(([y,L])=>`<section class="yr" id="y-${esc(y)}"><h2>${esc(y)}<small>${L.length} esemény</small></h2>${L.map(evHtml).join('')}</section>`).join('');
  const ms=missing(),n=ms.length;$('missing').hidden=!n;
- if(n)$('missing').innerHTML=`<span>${n} hely még nincs a térképen${n<=4?': '+esc(ms.join(', ')):''}. ${sample?'':'Szerkesztésnél a térképen kijelölheted.'}</span>${sample&&!demo?`<button class="b" data-act="geocode" ${geoOff.busy?'disabled':''}>${geoOff.busy?'Keresés…':'Helyek megkeresése'}</button>`:''}`;
+ if(n)$('missing').innerHTML=`<span>${n} hely még nincs pontosan a térképen${n<=4?': '+esc(ms.join(', ')):''}. ${sample?'':'Szerkesztésnél a térképen kijelölheted.'}</span>${sample&&!demo?`<button class="b" data-act="geocode" ${geoOff.busy?'disabled':''}>${geoOff.busy?'Keresés…':'Helyek megkeresése'}</button>`:''}`;
  pins()}
-const missing=()=>[...new Set(items.flatMap(e=>e.places).filter(p=>p.name&&!has(p)&&!geoOff[norm(p.name)]).map(p=>p.name))];
+const missing=()=>[...new Set(items.flatMap(e=>e.places).filter(p=>p.name&&(!has(p)||p.city)&&!geoOff[norm(p.name)]).map(p=>p.name))];
 
 /* térkép */
 let d3r=null,Z=null,tr={k:9,x:0,y:0},W=0,H=0,M=null,feats=null,moved=false,picking=null;
@@ -666,26 +676,26 @@ const wx=lon=>500+lon*Math.PI/180*R,wy=lat=>500-Math.log(Math.tan(Math.PI/4+Math
 const probe=document.createElement('i');probe.hidden=true;document.body.append(probe);let pal=null;
 const colors=()=>pal||=Object.fromEntries(['sea','land','border','visited','river','label','halo',...TK].map(k=>(probe.style.color=`var(--${k})`,[k,getComputedStyle(probe).color])));
 let raf=0;const draw=()=>{raf||=requestAnimationFrame(()=>{raf=0;paint()})};
-const tiles=new Map;let tlast=0;
+const tiles=new Map;let tlast=0,tok=false;
 function drawTiles(c){const S=1000*tr.k,z=Math.max(0,Math.min(19,Math.round(Math.log2(S/256)))),n=2**z,s=S/n;
  const x0=Math.max(0,Math.floor(-tr.x/s)),x1=Math.min(n-1,Math.floor((W-tr.x)/s)),y0=Math.max(0,Math.floor(-tr.y/s)),y1=Math.min(n-1,Math.floor((H-tr.y)/s));
  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const key=z+'/'+x+'/'+y;let t=tiles.get(key);
-  if(!t){if(performance.now()-tlast<150){setTimeout(draw,170);continue}t=new Image;t.onload=draw;t.src='https://tile.openstreetmap.org/'+key+'.png';tiles.set(key,t);if(tiles.size>400)tiles.delete(tiles.keys().next().value)}
+  if(!t){if(performance.now()-tlast<150){setTimeout(draw,170);continue}t=new Image;t.onload=()=>{tok=true;draw()};t.src='https://tile.openstreetmap.org/'+key+'.png';tiles.set(key,t);if(tiles.size>400)tiles.delete(tiles.keys().next().value)}
   if(t.complete&&t.naturalWidth)c.drawImage(t,Math.floor(tr.x+x*s),Math.floor(tr.y+y*s),Math.ceil(s)+1,Math.ceil(s)+1);
   else{for(let u=1;u<5&&z-u>=0;u++){const q=2**u,a=tiles.get(z-u+'/'+(x>>u)+'/'+(y>>u));if(a?.complete&&a.naturalWidth){const w=256/q;c.drawImage(a,(x%q)*w,(y%q)*w,w,w,tr.x+x*s,tr.y+y*s,s+1,s+1);break}}}}}
-const STREET=40;
 function paint(){const c=cv.getContext('2d'),r=Math.min(devicePixelRatio||1,2),C=colors(),k=tr.k;if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}
  c.setTransform(r,0,0,r,0,0);c.fillStyle=C.sea;c.fillRect(0,0,W,H);
- const street=k>=STREET;if(street&&k>2000){c.fillStyle=C.land;c.fillRect(0,0,W,H)}
+ if(k>2000){c.fillStyle=C.land;c.fillRect(0,0,W,H)}
  if(M&&k<=2000){c.setTransform(r*k,0,0,r*k,r*tr.x,r*tr.y);c.lineJoin='round';c.fillStyle=C.land;c.fill(M.land);
   c.fillStyle=C.visited;const vs=new Set(countries(items));for(const [id,p] of M.each)if(vs.has(id))c.fill(p);
   if(M.lakes){c.fillStyle=C.sea;c.fill(M.lakes)}if(M.rivers){c.strokeStyle=C.river;c.lineWidth=(k>8?1.4:.6)/k;c.stroke(M.rivers)}
   c.strokeStyle=C.border;c.lineWidth=1/k;c.stroke(M.borders)}
- c.setTransform(r,0,0,r,0,0);if(street)drawTiles(c);
+ c.setTransform(r,0,0,r,0,0);drawTiles(c);
+ if(M&&tok&&k<60){c.save();c.setTransform(r*k,0,0,r*k,r*tr.x,r*tr.y);c.globalAlpha=.32;c.fillStyle=C.visited;const vs=new Set(countries(items));for(const [id,p] of M.each)if(vs.has(id))c.fill(p);c.restore()}
  for(const e of shown()){const P=e.places.filter(has);if(P.length<2)continue;c.beginPath();P.forEach((p,i)=>c[i?'lineTo':'moveTo'](wx(p.lon)*k+tr.x,wy(p.lat)*k+tr.y));c.strokeStyle=C[e.type];c.lineWidth=sel==e.id?4:2;c.setLineDash(sel==e.id?[]:[6,5]);c.stroke()}c.setLineDash([]);
  place();
  const lim=k<4?0:k<14?1:k<34?2:3,used=[];c.font='500 13px Barlow,sans-serif';c.textBaseline='middle';c.lineWidth=3;c.strokeStyle=C.halo;c.fillStyle=C.label;
- if(!street)for(const g of gaz){if(g.t>lim)continue;const x=wx(g.lon)*k+tr.x,y=wy(g.lat)*k+tr.y;if(x<0||y<0||x>W||y>H)continue;const w=c.measureText(g.name).width+12;if(used.some(u=>x<u[2]&&x+w>u[0]&&Math.abs(y-u[1])<17))continue;used.push([x,y,x+w]);
+ if(!tok)for(const g of gaz){if(g.t>lim)continue;const x=wx(g.lon)*k+tr.x,y=wy(g.lat)*k+tr.y;if(x<0||y<0||x>W||y>H)continue;const w=c.measureText(g.name).width+12;if(used.some(u=>x<u[2]&&x+w>u[0]&&Math.abs(y-u[1])<17))continue;used.push([x,y,x+w]);
   c.beginPath();c.arc(x,y,2.5,0,7);c.stroke();c.fill();const o=groups.some(p=>Math.hypot(p.x-x,p.y-y)<20)?20:7;c.strokeText(g.name,x+o,y);c.fillText(g.name,x+o,y)}}
 let groups=[];
 function place(){const pts=[];for(const e of shown())for(const p of e.places)if(has(p))pts.push({e,x:wx(p.lon)*tr.k+tr.x,y:wy(p.lat)*tr.k+tr.y});
@@ -722,23 +732,26 @@ async function initMap(){
 function size(){const w=box.clientWidth,h=box.clientHeight;if(w==W&&h==H)return;W=w;H=h;if(Z){Z.scaleExtent([kmin(),60000]);if(!moved)autofit()}draw()}
 const ro=new ResizeObserver(size);ro.observe(box);
 const repal=()=>{pal=null;draw()};const mo=new MutationObserver(repal);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',repal);
-function select(id,scroll){sel=id;render();const e=items.find(x=>x.id==id);if(!e)return;const ps=e.places.filter(has);if(ps.length&&Z){const t=fitTo(ps,Math.max(26,Math.min(tr.k,60)));go(t)}if(scroll)$('ev-'+id)?.scrollIntoView({block:innerWidth>=1000?'center':'start'})}
+function select(id,scroll){sel=id;render();const e=items.find(x=>x.id==id);if(!e)return;const ps=e.places.filter(has);if(ps.length&&Z){go(fitTo(ps,ps.length>1?2000:ps[0].city||isTown(ps[0])?160:9000))}if(scroll)$('ev-'+id)?.scrollIntoView({block:innerWidth>=1000?'center':'start'})}
 
 /* szerkesztő */
 let ed=null;
 function readEd(){if(!ed)return;const f=$('edf');for(const k of['title','date','end','detail','who','note'])ed[k]=$('e-'+k).value.trim();ed.type=f.querySelector('[data-t][aria-pressed=true]')?.dataset.t||ed.type;
- f.querySelectorAll('.pl input').forEach((x,i)=>{const n=x.value.trim(),p=ed.places[i];if(p.name!=n){const g=geo(n);ed.places[i]=g||!p.pick?{name:n,...g}:{...p,name:n}}});
+ f.querySelectorAll('.pl input').forEach((x,i)=>{const n=x.value.trim(),p=ed.places[i];if(p.name!=n){const g=geo(n);ed.places[i]=p.pick&&(!g||g.city)?{...p,name:n}:{name:n,...g,...(ed.id&&has(p)&&!p.city?{prev:{lat:p.lat,lon:p.lon}}:{})}}});
  ed.links=[...f.querySelectorAll('.lk')].map(r=>({url:r.children[0].value.trim(),title:r.children[1].value.trim()}))}
 function drawEd(){const e=ed;$('edf').innerHTML=`<h2 id="edt">${e.id?'Esemény szerkesztése':'Új esemény'}</h2>
 <div class="seg" role="group" aria-label="Típus">${TK.map(t=>`<button type="button" class="chip" style="--c:var(--${t})" data-t="${t}" aria-pressed="${e.type==t}">${T[t].i}${T[t].n}</button>`).join('')}</div>
 <label class="f">Cím<input id="e-title" value="${esc(e.title)}" placeholder="${{utazas:'Hétvége Prágában',sport:'Magyarország – Portugália',tura:'Rysy csúcstúra',koncert:'Az előadó neve',egyeb:''}[e.type]}"></label>
 <div class="g2"><label class="f">Mikor<input id="e-date" value="${esc(e.date)}" placeholder="2024-07-15" autocomplete="off"><small>Elég az év vagy az év és hónap is: 2009, 2009-08</small></label><label class="f">Meddig<input id="e-end" value="${esc(e.end)}" placeholder="Többnapos eseménynél" autocomplete="off"></label></div>
-<div class="f">Hely<div>${e.places.map((p,i)=>`<div class="pl"><input class="wide" id="e-p${i}" list="towns" value="${esc(p.name)}" aria-label="${i+1}. hely" placeholder="Település, csúcs, helyszín"><button type="button" class="b" data-pick="${i}">Kijelölés</button><button type="button" class="b" data-rmp="${i}" aria-label="Hely törlése">×</button><small class="${has(p)?'ok':''}">${pst(p)}</small></div>`).join('')}<button type="button" class="b" data-addp>${e.places.length?'További megálló':'Hely megadása'}</button></div></div>
+<div class="f">${e.type=='koncert'||e.type=='sport'?'Helyszín':'Hely'}<div>${e.places.map((p,i)=>`<div class="pl"><input class="wide" id="e-p${i}" list="towns" value="${esc(p.name)}" aria-label="${i+1}. hely" placeholder="${{koncert:'Budapest, A38',sport:'Budapest, Puskás Aréna',tura:'Csúcs vagy település'}[e.type]||'Település vagy helyszín'}" autocomplete="off"><button type="button" class="b" data-find="${i}">Keresés</button><button type="button" class="b" data-pick="${i}">Térképen</button><button type="button" class="b" data-rmp="${i}" aria-label="Hely törlése">×</button><small class="${has(p)&&!p.city?'ok':''}">${pst(p)}</small><div class="hits">${hitsHtml(p,i)}</div></div>`).join('')}<button type="button" class="b" data-addp>${e.places.length?'További megálló':'Hely megadása'}</button></div></div>
 <div class="g2"><label class="f"><span id="e-dl">${T[e.type].d}</span><input id="e-detail" value="${esc(e.detail)}"></label><label class="f">Kivel voltam<input id="e-who" value="${esc(e.who)}"></label></div>
 <div class="f">Linkek<div>${e.links.map((l,i)=>`<div class="lk"><input id="e-u${i}" type="url" value="${esc(l.url)}" placeholder="https://" aria-label="Link címe"><input id="e-n${i}" value="${esc(l.title)}" placeholder="Felirat" aria-label="Link felirata"><button type="button" class="b" data-rml="${i}" aria-label="Link törlése">×</button></div>`).join('')}<button type="button" class="b" data-addl>Link hozzáadása</button></div></div>
 <label class="f">Jegyzet<textarea id="e-note" rows="4">${esc(e.note)}</textarea></label><p class="err" id="e-err" role="alert" hidden></p>
 <div class="foot"><button type="button" class="b" data-x>Mégse</button><button class="b p" type="submit" id="e-save">Mentés</button></div>`}
-const pst=p=>has(p)?(p.approx?'A térképen, keresővel talált hely. A Kijelölés gombbal pontosíthatod.':'Megvan a térképen'):p.name?'Ezt a helyet nem ismerem, jelöld ki a térképen':'';
+const hitsHtml=(p,i)=>p.hits?(p.hits=='busy'?'<span class="hint">Keresés…</span>':p.hits=='err'?'<span class="err">A kereső most nem elérhető, próbáld újra.</span>':(p.hits.length?p.hits.map((h,j)=>`<button type="button" data-hit="${i}-${j}"><b>${esc(h.name)}</b><span class="hint">${esc(h.label)}</span></button>`).join(''):'<span class="hint">Nincs találat. Írd be másképp, például a várossal együtt, vagy jelöld ki a térképen.</span>')+(p.prev?`<button type="button" data-prev="${i}"><b>Marad a korábbi pont a térképen</b></button>`:'')):'';
+function rowUp(i){const r=$('edf').querySelectorAll('.pl')[i],p=ed?.places[i];if(!r||!p)return;const m=r.querySelector('small');m.textContent=pst(p);m.className=has(p)&&!p.city?'ok':'';r.querySelector('.hits').innerHTML=hitsHtml(p,i)}
+async function findPlace(i){readEd();const p=ed.places[i];if(!p?.name||p.hits=='busy')return;p.hits='busy';rowUp(i);try{p.hits=(await db.search(p.name)).hits}catch{p.hits='err'}const j=ed?ed.places.indexOf(p):-1;if(j>=0)rowUp(j)}
+const pst=p=>has(p)&&p.city?'Csak a várost ismerem fel. Válassz a találatokból, vagy jelöld ki a térképen.':has(p)?(p.approx?'A térképen, keresővel talált hely. A Keresés vagy a Térképen gombbal pontosíthatod.':'Megvan a térképen'):p.name?'Még nincs a térképen':'';
 function openEd(e){ed=structuredClone(e||{title:'',type:'utazas',date:'',end:'',places:[{name:''}],detail:'',who:'',note:'',links:[]});drawEd();$('ed').showModal();if(!e)$('e-title').focus()}
 $('edf').addEventListener('click',v=>{const b=v.target.closest('button');if(!b)return;const D=b.dataset;
  if('x'in D){ed=null;$('ed').close();return}
@@ -747,8 +760,12 @@ $('edf').addEventListener('click',v=>{const b=v.target.closest('button');if(!b)r
  if(D.rmp){readEd();ed.places.splice(+D.rmp,1);drawEd()}
  if('addl'in D){readEd();ed.links.push({url:'',title:''});drawEd();$('e-u'+(ed.links.length-1)).focus()}
  if(D.rml){readEd();ed.links.splice(+D.rml,1);drawEd()}
- if(D.pick){if(!Z){toast('A térkép még nem töltődött be.');return}readEd();picking=+D.pick;$('ed').close();box.classList.add('pick');$('pickbar').hidden=false;box.scrollIntoView();const p=ed.places[picking];if(has(p))go(fitTo([p],3000))}});
-$('edf').addEventListener('change',v=>{const r=v.target.closest('.pl');if(r){readEd();const i=[...$('edf').querySelectorAll('.pl')].indexOf(r),s=r.querySelector('small');s.textContent=pst(ed.places[i]);s.className=has(ed.places[i])?'ok':''}});
+ if(D.find)findPlace(+D.find);
+ if(D.hit){const [i,j]=D.hit.split('-').map(Number),h=ed.places[i].hits[j];ed.places[i]={name:h.name,lat:h.lat,lon:h.lon};$('e-p'+i).value=h.name;rowUp(i)}
+ if(D.prev){const p=ed.places[+D.prev];ed.places[+D.prev]={name:p.name,...p.prev,pick:true};rowUp(+D.prev)}
+ if(D.pick){if(!Z){toast('A térkép még nem töltődött be.');return}readEd();picking=+D.pick;$('ed').close();box.classList.add('pick');$('pickbar').hidden=false;box.scrollIntoView();const p=ed.places[picking];if(has(p))go(fitTo([p],p.city||isTown(p)?160:9000))}});
+$('edf').addEventListener('change',v=>{const r=v.target.closest('.pl');if(r&&v.target.tagName=='INPUT'){readEd();const i=[...$('edf').querySelectorAll('.pl')].indexOf(r),p=ed.places[i];if(p.hits)return;/* erre a névre már kerestünk; újrarajzolva elveszne a kattintás */rowUp(i);if(p.name&&(!has(p)||p.city))findPlace(i)}});
+$('edf').addEventListener('keydown',v=>{if(v.key=='Enter'&&v.target.closest('.pl')&&v.target.tagName=='INPUT'){v.preventDefault();findPlace([...$('edf').querySelectorAll('.pl')].indexOf(v.target.closest('.pl')))}});
 $('ed').addEventListener('cancel',()=>ed=null);
 function endPick(p){box.classList.remove('pick');$('pickbar').hidden=true;const i=picking;picking=null;if(p)ed.places[i]={name:ed.places[i].name||p.lat.toFixed(3)+', '+p.lon.toFixed(3),...p,pick:true};drawEd();$('ed').showModal()}
 $('edf').addEventListener('submit',async v=>{v.preventDefault();readEd();const bad=m=>{$('e-err').textContent=m;$('e-err').hidden=false;$('e-err').scrollIntoView({block:'nearest'})};
@@ -799,8 +816,8 @@ async function xl(name,list){try{await lib();const rows=[['Cím','Típus','Dátu
 
 /* helykeresés: a szerver az OpenStreetMapből kérdezi le, másodpercenként egyet */
 async function geocode(){const all=missing();if(!all.length||geoOff.busy)return;geoOff.busy=true;render();let n=0;
- try{for(const name of all){toast('Helyek keresése: '+(all.indexOf(name)+1)+' / '+all.length);const {hit}=await db.geocode(name);if(!hit){geoOff[norm(name)]=true;continue}n++;
-   await save(items.filter(e=>e.places.some(p=>!has(p)&&p.name==name)).map(e=>({...e,places:e.places.map(p=>!has(p)&&p.name==name?{...p,...hit,approx:true}:p)})))}
+ try{for(const name of all){toast('Helyek keresése: '+(all.indexOf(name)+1)+' / '+all.length);const hit=(await db.search(name)).hits[0];if(!hit){geoOff[norm(name)]=true;continue}n++;
+   await save(items.filter(e=>e.places.some(p=>(!has(p)||p.city)&&p.name==name)).map(e=>({...e,places:e.places.map(p=>(!has(p)||p.city)&&p.name==name?{name,lat:hit.lat,lon:hit.lon,approx:true}:p)})))}
   moved=false;autofit();toast(n+' hely került a térképre'+(n<all.length?`, ${all.length-n} helyet nem találtam. Ezeket szerkesztésnél jelölheted ki.`:'. Szerkesztésnél pontosíthatod őket.'))
  }catch{toast('A helykeresés most nem elérhető. '+n+' hely már a térképre került, a többit később újra megpróbálhatod.')}finally{geoOff.busy=false;render()}}
 
