@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { findLinks } from './links.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -73,6 +74,20 @@ const search = q => cache.has(q) ? Promise.resolve(cache.get(q)) : (queue = queu
   cache.set(q, out); return out;
 }));
 
+/* ---- linkjavaslatok ---- */
+const LINK_KEY = process.env.TAVILY_API_KEY || '', linkCache = new Map();
+async function links(b) {
+  const str = (x, n) => String(x ?? '').trim().slice(0, n);
+  const ev = { type: b?.type === 'sport' ? 'sport' : 'koncert', sport: str(b?.sport, 20), date: str(b?.date, 10), place: str(b?.place, 120), score: str(b?.score, 40), names: (Array.isArray(b?.names) ? b.names : []).map(x => str(x, 80)).filter(Boolean).slice(0, 3) };
+  if (!/^\d{4}(-\d\d){0,2}$/.test(ev.date) || !ev.names.length) throw Object.assign(new Error('hiányos adatok'), { status: 400 });
+  const k = JSON.stringify({ ...ev, score: '' }), c = linkCache.get(k);
+  if (c && c.until > Date.now()) return c.hits;
+  const hits = await findLinks(ev, LINK_KEY);
+  if (linkCache.size > 1000) linkCache.clear();
+  linkCache.set(k, { hits, until: Date.now() + (hits.length ? 30 : 1) * 864e5 });
+  return hits;
+}
+
 const page = f => fs.readFileSync(path.join(ROOT, 'public', f));
 const INDEX = page('index.html'), LOGIN = page('login.html').toString();
 const send = (res, code, body, type = 'application/json; charset=utf-8', h = {}) => {
@@ -104,6 +119,12 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/' && M === 'GET') return send(res, 200, INDEX, html);
     if (p === '/api/events' && M === 'GET') return send(res, 200, events);
+    if (p === '/api/config' && M === 'GET') return send(res, 200, { links: !!LINK_KEY });
+    if (p === '/api/links' && M === 'POST') {
+      if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json' });
+      if (!LINK_KEY) return send(res, 503, { error: 'key' });
+      try { return send(res, 200, { hits: await links(JSON.parse(await read(req, 8192))) }); } catch (e) { console.warn('Linkkereső:', e.message); return send(res, e.status || 502, { error: 'links' }); }
+    }
     if (p === '/api/search' && M === 'GET') {
       const q = (url.searchParams.get('q') || '').trim().slice(0, 200);
       if (!q) return send(res, 400, { error: 'q' });

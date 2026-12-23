@@ -92,6 +92,7 @@ dialog form{padding:20px;display:grid;gap:14px}dialog h2{font-size:32px}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
 .f{display:grid;gap:4px;font-weight:600;align-content:start}.f input,.f select,.f textarea{font-weight:400}.f small,.hint{font-weight:400;color:var(--mut);font-size:14px}
 .pl{display:flex;flex-wrap:wrap;gap:6px 8px;margin-bottom:12px}.pl input{flex:1 1 230px;width:auto}.pl small{flex:1 0 100%;font-size:14px;color:var(--mut)}.pl small:empty,.hits:empty{display:none}.pl small.ok{color:var(--tura)}
+#ls{margin-top:12px;font-weight:400}#ls:empty{display:none}#ls>p{margin:0 0 6px}.ls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;border-top:1px solid var(--line);padding:8px 0}.ls a{font-weight:600;text-underline-offset:3px;overflow-wrap:anywhere}
 .hits{flex:1 0 100%;display:grid;gap:4px;font-weight:400}.hits button{display:grid;text-align:start;border:1px solid var(--line);border-radius:6px;background:var(--field);padding:8px 12px;min-height:44px;align-content:center}.hits button:hover{background:var(--soft)}
 .lk{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:8px;margin-bottom:8px}
 .seg{display:flex;flex-wrap:wrap;gap:8px}.foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:var(--bg);padding:12px 0;margin-bottom:-20px;border-top:1px solid var(--line)}
@@ -557,7 +558,7 @@ Machu Picchu|-13.163|-72.545|3`;
 </script>
 <script>
 // Kapcsolat a szerverrel (server.js)
-const api=async(u,o)=>{let r;try{r=await fetch(u,o)}catch{throw{code:'unavailable'}}if(r.status==401){location.reload();throw{code:'login'}}if(!r.ok)throw{code:'server'};return r.json()};
+const api=async(u,o)=>{let r;try{r=await fetch(u,o)}catch{throw{code:'unavailable'}}if(r.status==401){location.reload();throw{code:'login'}}if(!r.ok)throw{code:'server',status:r.status};return r.json()};
 // Helykereső: a böngésző kérdez (a szerver megosztott címét az ingyenes keresők gyakran korlátozzák).
 // Sorrend: Nominatim, Photon, végül a saját szerver.
 const uq=l=>[...new Set(l.filter(Boolean))],hitOf=(name,city,rest,lat,lon)=>({name:uq([name||rest[0],city]).join(', '),label:uq(rest).join(', '),lat:+(+lat).toFixed(6),lon:+(+lon).toFixed(6)});
@@ -574,6 +575,7 @@ async function searchPlace(q){const k=q.trim().toLowerCase();if(placeCache.has(k
  if(!ok)throw{code:'search'};return{hits:[]}}
 const backend={listen(next,error){const go=()=>api('/api/events').then(next,error);go();document.addEventListener('visibilitychange',()=>document.hidden||go());backend.refresh=go},
  set:(id,d)=>api('/api/events/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),
+ links:b=>api('/api/links',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),config:()=>api('/api/config'),
  del:id=>api('/api/events/'+id,{method:'DELETE'}),search:q=>searchPlace(q),
  async download({filename,data}){const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}};
 </script>
@@ -804,14 +806,29 @@ ${e.type=='sport'?`<div class="f">Sportág<div class="seg" role="group" aria-lab
 ${e.type=='sport'?`<label class="f">Csapatok<input id="e-teams" autocomplete="off" value="${esc(e.teams||'')}" placeholder="Ferencváros, Újpest"><small>Vesszővel elválasztva, versenynél üresen hagyható</small></label>`:''}
 <div class="f">${e.type=='koncert'||e.type=='sport'?'Helyszín':'Hely'}<div>${e.places.map((p,i)=>`<div class="pl"><input class="wide" id="e-p${i}" value="${esc(p.name)}" aria-label="${i+1}. hely" placeholder="${{koncert:'Budapest, A38',sport:'Budapest, Puskás Aréna',tura:'Csúcs vagy település'}[e.type]||'Település vagy helyszín'}" autocomplete="off"><button type="button" class="b" data-find="${i}">Keresés</button><button type="button" class="b" data-pick="${i}">Térképen</button><button type="button" class="b" data-rmp="${i}" aria-label="Hely törlése">×</button><small class="${has(p)&&!p.city?'ok':''}">${pst(p)}</small><div class="hits">${hitsHtml(p,i)}</div></div>`).join('')}<button type="button" class="b" data-addp>${e.places.length?'További megálló':'Hely megadása'}</button></div></div>
 <div class="g2"><label class="f"><span id="e-dl">${T[e.type].d}</span><input id="e-detail" autocomplete="off" value="${esc(e.detail)}"></label><label class="f">Kivel voltam<input id="e-who" autocomplete="off" value="${esc(e.who)}"></label></div>
-<div class="f">Linkek<div>${e.links.map((l,i)=>`<div class="lk"><input id="e-u${i}" type="url" value="${esc(l.url)}" placeholder="https://" aria-label="Link címe"><input id="e-n${i}" value="${esc(l.title)}" placeholder="Felirat" aria-label="Link felirata"><button type="button" class="b" data-rml="${i}" aria-label="Link törlése">×</button></div>`).join('')}<button type="button" class="b" data-addl>Link hozzáadása</button></div></div>
+<div class="f">Linkek<div>${e.links.map((l,i)=>`<div class="lk"><input id="e-u${i}" type="url" value="${esc(l.url)}" placeholder="https://" aria-label="Link címe"><input id="e-n${i}" value="${esc(l.title)}" placeholder="Felirat" aria-label="Link felirata"><button type="button" class="b" data-rml="${i}" aria-label="Link törlése">×</button></div>`).join('')}<button type="button" class="b" data-addl>Link hozzáadása</button><div id="ls">${lsHtml()}</div></div></div>
 <label class="f">Jegyzet<textarea id="e-note" rows="4">${esc(e.note)}</textarea></label><p class="err" id="e-err" role="alert" hidden></p>
 <div class="foot"><button type="button" class="b" data-x>Mégse</button><button class="b p" type="submit" id="e-save">Mentés</button></div>`}
+/* linkjavaslatok sporteseményhez és koncerthez */
+let linksOn=false;
+function lsAsk(){const d=parseDate(ed?.date||'');if(!d?.date||d.date>today()||ed.type!='sport'&&ed.type!='koncert')return null;
+ let names=ed.type=='sport'?teamsOf(ed):actsOf(ed);if(!names.length&&ed.title)names=[ed.title];if(!names.length)return null;
+ return{type:ed.type,sport:ed.sport||'',names:names.slice(0,3),date:d.date,score:ed.type=='sport'?ed.detail||'':'',place:[...new Set(norm(ed.places.map(p=>p.name).join(' ')).split(' '))].sort().join(' ')}}
+function lsHtml(){if(!ed||ed.type!='sport'&&ed.type!='koncert')return'';if(!linksOn)return'<p class="hint">Automatikus linkjavaslatokhoz állítsd be a TAVILY_API_KEY változót a Renderen.</p>';
+ const L=ed.ls,b='<button type="button" class="b" data-lsgo>Linkek keresése a neten</button>';if(!L)return b;if(L.busy)return'<p class="hint">Beszámolók és videók keresése…</p>';
+ if(L.err)return`<p class="hint">${esc(L.err)}</p>${b}`;const h=L.hits;if(!h.length)return'<p class="hint">Nem találtam olyan oldalt, amely biztosan erről az eseményről szól.</p>'+b;
+ return'<p><b>Ezeket találtam, csatoljam?</b></p>'+h.map((x,i)=>{const on=ed.links.some(l=>l.url==x.url);return`<div class="ls"><span><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a><br><span class="hint">${esc(x.kind)} · ${esc(x.site)}${x.sure?'':' · nézd meg, mert a pontos nap nem derül ki belőle'}</span></span><button type="button" class="b" data-ls="${i}" ${on?'disabled':''}>${on?'Csatolva':'Csatolás'}</button></div>`}).join('')}
+const lsDraw=()=>{const x=$('ls');if(x)x.innerHTML=lsHtml()};
+async function lsFind(manual){if(!linksOn||!ed)return;readEd();const a=lsAsk();if(!a){if(manual)toast('Előbb add meg a dátumot és a csapatokat vagy az előadót.');return}
+ const me=ed,sig=JSON.stringify({...a,score:''});if(me.ls&&me.ls.sig==sig&&!me.ls.err)return;me.ls={sig,busy:true};lsDraw();let r;
+ try{r={sig,hits:(await db.links(a)).hits}}catch(e){r={sig,err:e?.status==429?'Elfogyott a havi keresési keret, vagy túl sok volt a kérés. Próbáld később.':e?.status==424?'A TAVILY_API_KEY kulcs hibás, ellenőrizd a Renderen.':'A linkkeresés most nem sikerült.'}}
+ if(me.ls.sig!=sig)return;me.ls=r;if(ed===me)lsDraw();else if(me.savedId&&r.hits?.length){const n=r.hits.filter(h=>!me.links.some(l=>l.url==h.url)).length;if(n)toast(`${n} linkjavaslat ehhez: ${me.title}`,'Megnézem',()=>{const e=items.find(x=>x.id==me.savedId);if(e){openEd(e);lsFind();$('ls')?.scrollIntoView({block:'center'})}})}}
+const lsAuto=()=>{readEd();if(ed&&!ed.links.some(l=>l.url)&&ed.places.some(p=>p.name)&&lsAsk())lsFind()};
 const hitsHtml=(p,i)=>p.hits?(p.hits=='busy'?'<span class="hint">Keresés…</span>':p.hits=='err'?'<span class="hint">A pontos helyet most nem sikerült megkeresni. Az eseményt így is elmentheted, és később pontosíthatod, vagy jelöld ki a Térképen gombbal.</span>':(p.hits.length?p.hits.map((h,j)=>`<button type="button" data-hit="${i}-${j}"><b>${esc(h.name)}</b><span class="hint">${esc(h.label)}</span></button>`).join(''):'<span class="hint">Nincs találat. Írd be másképp, például a várossal együtt, vagy jelöld ki a térképen.</span>')+(p.prev?`<button type="button" data-prev="${i}"><b>Marad a korábbi pont a térképen</b></button>`:'')):'';
 function rowUp(i){const r=$('edf').querySelectorAll('.pl')[i],p=ed?.places[i];if(!r||!p)return;const m=r.querySelector('small');m.textContent=pst(p);m.className=has(p)&&!p.city?'ok':'';r.querySelector('.hits').innerHTML=hitsHtml(p,i)}
 async function findPlace(i){readEd();const p=ed.places[i];if(!p?.name||p.hits=='busy')return;p.hits='busy';rowUp(i);try{p.hits=(await db.search(p.name)).hits}catch{p.hits='err'}const j=ed?ed.places.indexOf(p):-1;if(j>=0)rowUp(j)}
 const pst=p=>has(p)&&p.city?'Csak a várost ismerem fel. Válassz a találatokból, vagy jelöld ki a térképen.':has(p)?(p.approx?'A térképen, keresővel talált hely. A Keresés vagy a Térképen gombbal pontosíthatod.':'Megvan a térképen'):p.name?'Még nincs a térképen':'';
-function openEd(e,focus){ed=structuredClone(e||{title:'',teams:'',type:'utazas',date:'',end:'',places:[{name:''}],detail:'',who:'',note:'',links:[]});if(ed.type=='sport'&&!ed.teams)ed.teams=teamsOf({teams:'',title:ed.title}).join(', ');drawEd();$('ed').showModal();if(!e)$('e-title').focus();if(focus){const x=$(focus);x.focus();x.setSelectionRange(x.value.length,x.value.length)}}
+function openEd(e,focus){ed=structuredClone(e||{title:'',teams:'',type:'utazas',date:'',end:'',places:[{name:''}],detail:'',who:'',note:'',links:[]});if(ed.type=='sport'&&!ed.teams)ed.teams=teamsOf({teams:'',title:ed.title}).join(', ');drawEd();$('ed').showModal();if(!e)$('e-title').focus();if(e?.id)lsAuto();if(focus){const x=$(focus);x.focus();x.setSelectionRange(x.value.length,x.value.length)}}
 $('edf').addEventListener('click',v=>{const b=v.target.closest('button');if(!b)return;const D=b.dataset;
  if('x'in D){ed=null;$('ed').close();return}
  if(D.t){readEd();ed.type=D.t;drawEd();$('edf').querySelector(`[data-t=${D.t}]`).focus()}
@@ -820,11 +837,13 @@ $('edf').addEventListener('click',v=>{const b=v.target.closest('button');if(!b)r
  if(D.rmp){readEd();ed.places.splice(+D.rmp,1);drawEd()}
  if('addl'in D){readEd();ed.links.push({url:'',title:''});drawEd();$('e-u'+(ed.links.length-1)).focus()}
  if(D.rml){readEd();ed.links.splice(+D.rml,1);drawEd()}
+ if('lsgo'in D)lsFind(true);
+ if(D.ls){readEd();const x=ed.ls.hits[+D.ls];ed.links=ed.links.filter(l=>l.url);ed.links.push({url:x.url,title:(x.kind+': '+x.title).slice(0,120)});drawEd();$('ls').scrollIntoView({block:'nearest'})}
  if(D.find)findPlace(+D.find);
- if(D.hit){const [i,j]=D.hit.split('-').map(Number),h=ed.places[i].hits[j];ed.places[i]={name:h.name,lat:h.lat,lon:h.lon};$('e-p'+i).value=h.name;rowUp(i)}
+ if(D.hit){const [i,j]=D.hit.split('-').map(Number),h=ed.places[i].hits[j];ed.places[i]={name:h.name,lat:h.lat,lon:h.lon};$('e-p'+i).value=h.name;rowUp(i);lsAuto()}
  if(D.prev){const p=ed.places[+D.prev];ed.places[+D.prev]={name:p.name,...p.prev,pick:true};rowUp(+D.prev)}
  if(D.pick){if(!Z){toast('A térkép még nem töltődött be.');return}readEd();picking=+D.pick;$('ed').close();box.classList.add('pick');$('pickbar').hidden=false;box.scrollIntoView();const p=ed.places[picking];if(has(p))go(fitTo([p],p.city||isTown(p)?160:9000))}});
-$('edf').addEventListener('change',v=>{const r=v.target.closest('.pl');if(r&&v.target.tagName=='INPUT'){readEd();const i=[...$('edf').querySelectorAll('.pl')].indexOf(r),p=ed.places[i];if(p.hits)return;/* erre a névre már kerestünk; újrarajzolva elveszne a kattintás */rowUp(i);if(p.name&&(!has(p)||p.city))findPlace(i)}});
+$('edf').addEventListener('change',v=>{if(/^e-(title|date|teams|detail|p\d+)$/.test(v.target.id))setTimeout(()=>ed&&$('ed').open&&lsAuto(),0);const r=v.target.closest('.pl');if(r&&v.target.tagName=='INPUT'){readEd();const i=[...$('edf').querySelectorAll('.pl')].indexOf(r),p=ed.places[i];if(p.hits)return;/* erre a névre már kerestünk; újrarajzolva elveszne a kattintás */rowUp(i);if(p.name&&(!has(p)||p.city))findPlace(i)}});
 $('edf').addEventListener('keydown',v=>{if(v.key=='Enter'&&v.target.closest('.pl')&&v.target.tagName=='INPUT'){v.preventDefault();findPlace([...$('edf').querySelectorAll('.pl')].indexOf(v.target.closest('.pl')))}});
 $('ed').addEventListener('cancel',()=>ed=null);
 function endPick(p){box.classList.remove('pick');$('pickbar').hidden=true;const i=picking;picking=null;if(p)ed.places[i]={name:ed.places[i].name||p.lat.toFixed(3)+', '+p.lon.toFixed(3),...p,pick:true};drawEd();$('ed').showModal()}
@@ -834,7 +853,7 @@ $('edf').addEventListener('submit',async v=>{v.preventDefault();readEd();const b
  if(e.end){const x=parseDate(e.end);if(!x?.date)return bad('A befejezés dátuma nem értelmezhető.');e.end=x.date;if(e.end<e.date)return bad('A befejezés korábbi, mint a kezdés.')}else e.end=d.end;
  e.links=e.links.filter(l=>l.url).map(l=>({...l,url:/^https?:\/\//i.test(l.url)?l.url:'https://'+l.url}));e.places=e.places.filter(p=>p.name);
  for(const l of e.links)try{new URL(l.url)}catch{return bad('Ez nem érvényes link: '+l.url)}
- const id=e.id||newId();$('e-save').disabled=true;try{await save([clean(id,e)]);ed=null;$('ed').close();off.delete(e.type);if(!match(clean(id,e))){q='';$('q').value=''}setTimeout(()=>items.some(x=>x.id==id)&&select(id,true),60)}catch(x){bad(errText(x));$('e-save').disabled=false}});
+ const id=e.id||newId();$('e-save').disabled=true;try{await save([clean(id,e)]);ed.savedId=id;ed.title=e.title;ed=null;$('ed').close();off.delete(e.type);if(!match(clean(id,e))){q='';$('q').value=''}setTimeout(()=>items.some(x=>x.id==id)&&select(id,true),60)}catch(x){bad(errText(x));$('e-save').disabled=false}});
 
 /* javaslatok a korábban felvett előadókból, helyszínekből, nevekből */
 const own=()=>items.flatMap(e=>e.places).filter(p=>p.name&&has(p)&&!p.city);
@@ -939,6 +958,7 @@ $('bq').addEventListener('input',()=>{bq=norm($('bq').value);bsel=null;render();
 let live=[];function endDemo(){demo=false;items=live;sel=null;moved=false;render();autofit()}
 
 /* indulás */
+db.config().then(c=>{linksOn=!!c.links;lsDraw()},()=>{});
 render();initMap();
 const warn=m=>{$('warn').textContent=m;$('warn').hidden=!m};
 const slow=setTimeout(()=>warn('Az események betöltése a szokásosnál tovább tart.'),10000);

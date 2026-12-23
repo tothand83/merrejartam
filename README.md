@@ -13,6 +13,15 @@ Blueprint nélkül, kézzel: Web Service, Language: Docker (a Docker Command mar
 
 **A `/data` lemez nélkül minden újraindításkor elvesznek az adatok.**
 
+### Linkjavaslatok bekapcsolása (nem kötelező)
+
+Sporteseménynél és koncertnél a szerkesztő beszámolókat, videókat és setlistet ajánl. Ehhez egy ingyenes kulcs kell:
+
+1. Regisztrálj a https://tavily.com oldalon, és másold ki az API-kulcsot (`tvly-…`).
+2. Renderen: **Environment → Add Environment Variable**, név `TAVILY_API_KEY`, érték a kulcs.
+
+Egy keresés 2 kreditet használ. A csapatok vagy fellépők neve, a dátum, a hely és az eredmény megy el a keresőnek.
+
 ## Futtatás a saját gépen
 
 Node 20 vagy újabb kell hozzá.
