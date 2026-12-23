@@ -22,6 +22,10 @@ Sporteseménynél és koncertnél a szerkesztő beszámolókat, videókat és se
 
 Egy keresés sporteseménynél 3, koncertnél 2 kreditet használ. A csapatok vagy fellépők neve, a dátum, a hely és az eredmény megy el a keresőnek.
 
+### Vendégbelépés (nem kötelező)
+
+Ha beállítasz egy `GUEST_PASSWORD` változót, azzal a jelszóval bárki megnézheti a naplót, de nem módosíthatja, és a privát jegyzeteket a szerver el sem küldi neki. A sima jegyzetet és az útitársak nevét viszont látja.
+
 ## Futtatás a saját gépen
 
 Node 20 vagy újabb kell hozzá.

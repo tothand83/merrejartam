@@ -10,7 +10,9 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
 const DATA = process.env.DATA_DIR || path.join(ROOT, 'data');
 const PASSWORD = process.env.APP_PASSWORD || '';
+const GUEST = process.env.GUEST_PASSWORD || ''; // nem kötelező: csak olvasó belépés, a privát jegyzetek nélkül
 const PROD = !!process.env.RENDER || process.env.NODE_ENV === 'production';
+if (GUEST && GUEST === PASSWORD) { console.error('A GUEST_PASSWORD nem lehet ugyanaz, mint az APP_PASSWORD.'); process.exit(1); }
 if (!PASSWORD) { console.error('Hiányzik az APP_PASSWORD környezeti változó, enélkül nem indulok el.'); process.exit(1); }
 
 /* ---- tárolás: egyetlen JSON fájl, napi biztonsági másolattal ---- */
@@ -36,9 +38,12 @@ const sign = s => crypto.createHmac('sha256', KEY).update(s).digest('base64url')
 const same = (a, b) => { const h = x => crypto.createHmac('sha256', KEY).update(String(x)).digest(); return crypto.timingSafeEqual(h(a), h(b)); };
 const DAYS = 60;
 const cookie = (v, age) => `mj=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${PROD ? '; Secure' : ''}`;
+const token = (exp, role) => exp + role + '.' + sign(role ? exp + role + GUEST : exp);
+// '' = nincs belépve, 'admin' vagy 'guest'
 function authed(req) {
-  const m = /(?:^|;\s*)mj=(\d+)\.([\w-]+)/.exec(req.headers.cookie || '');
-  return !!m && +m[1] > Date.now() && same(m[2], sign(m[1]));
+  const m = /(?:^|;\s*)mj=(\d+)(g?)\.([\w-]+)/.exec(req.headers.cookie || '');
+  if (!m || +m[1] <= Date.now() || (m[2] && !GUEST) || !same(m[0].split('=')[1], token(m[1], m[2]))) return '';
+  return m[2] ? 'guest' : 'admin';
 }
 let fails = []; // hibás próbálkozások az utolsó 15 percben, összesen
 const blocked = () => (fails = fails.filter(t => t > Date.now() - 9e5)).length >= 20;
@@ -110,16 +115,19 @@ const server = http.createServer(async (req, res) => {
     if (p === '/login' && M === 'POST') {
       if (blocked()) return login(res, 429, 'Túl sok hibás próbálkozás. Várj 15 percet.');
       const pw = new URLSearchParams(await read(req, 4096)).get('password') || '';
-      if (!same(pw, PASSWORD)) { fails.push(Date.now()); return login(res, 401, 'Hibás jelszó.'); }
+      const role = same(pw, PASSWORD) ? '' : GUEST && same(pw, GUEST) ? 'g' : null;
+      if (role === null) { fails.push(Date.now()); return login(res, 401, 'Hibás jelszó.'); }
       const exp = String(Date.now() + DAYS * 864e5);
-      return send(res, 303, '', html, { Location: '/', 'Set-Cookie': cookie(exp + '.' + sign(exp), DAYS * 86400) });
+      return send(res, 303, '', html, { Location: '/', 'Set-Cookie': cookie(token(exp, role), DAYS * 86400) });
     }
     if (p === '/logout' && M === 'POST') return send(res, 303, '', html, { Location: '/', 'Set-Cookie': cookie('', 0) });
-    if (!authed(req)) return p.startsWith('/api/') ? send(res, 401, { error: 'login' }) : login(res, p === '/' ? 200 : 404);
+    const who = authed(req);
+    if (!who) return p.startsWith('/api/') ? send(res, 401, { error: 'login' }) : login(res, p === '/' ? 200 : 404);
 
     if (p === '/' && M === 'GET') return send(res, 200, INDEX, html);
-    if (p === '/api/events' && M === 'GET') return send(res, 200, events);
-    if (p === '/api/config' && M === 'GET') return send(res, 200, { links: !!LINK_KEY });
+    if (p === '/api/events' && M === 'GET') return send(res, 200, who === 'admin' ? events : Object.fromEntries(Object.entries(events).map(([k, { priv, ...e }]) => [k, e])));
+    if (p === '/api/config' && M === 'GET') return send(res, 200, { links: !!LINK_KEY && who === 'admin', guest: who !== 'admin' });
+    if (who !== 'admin') return send(res, 403, { error: 'guest' });
     if (p === '/api/links' && M === 'POST') {
       if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json' });
       if (!LINK_KEY) return send(res, 503, { error: 'key' });
