@@ -74,7 +74,7 @@ main{display:grid}
 <section id="side">
 <div id="demo" class="note" hidden style="margin-bottom:14px"><span>Ezek mintaadatok, nem mentődnek el.</span><button class="b" data-act="demooff">Minta bezárása</button></div>
 <div id="warn" class="note" hidden style="margin-bottom:14px"></div>
-<div id="bar" hidden><div class="row"><input id="q" type="search" placeholder="Keresés címben, helyben, jegyzetben" aria-label="Keresés" style="flex:1 1 220px;width:auto"><button class="b" id="ord" data-act="order"></button></div>
+<div id="bar" hidden><div class="row"><input id="q" type="search" autocomplete="off" placeholder="Keresés címben, helyben, jegyzetben" aria-label="Keresés" style="flex:1 1 220px;width:auto"><button class="b" id="ord" data-act="order"></button></div>
 <div class="row" id="chips"></div><div id="years" aria-label="Események évenként"></div><div id="missing" class="note" hidden></div></div>
 <div id="list"></div>
 <div id="empty" hidden><h2>Itt gyűlnek majd az élményeid</h2><p>Vedd fel az első utat, meccset, túrát vagy koncertet, vagy hozd át egyszerre az egészet az Excel-táblázatodból. Az oszlopneveket felismeri, és import előtt átnézheted az eredményt.</p><div class="row"><button class="b p" data-act="new">Új esemény</button><button class="b" data-act="import">Import Excelből</button><button class="b" data-act="demo">Minta megnézése</button></div></div>
@@ -91,12 +91,14 @@ dialog form{padding:20px;display:grid;gap:14px}dialog h2{font-size:32px}
 .seg{display:flex;flex-wrap:wrap;gap:8px}.foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:var(--bg);padding:12px 0;margin-bottom:-20px;border-top:1px solid var(--line)}
 .err{color:var(--utazas);font-weight:600}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:start;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+#sug{position:fixed;z-index:8;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px #0006;overflow:auto;max-height:270px}
+#sug div{padding:9px 12px;min-height:42px;cursor:pointer;display:flex;justify-content:space-between;gap:12px;font-weight:500}#sug div:hover,#sug [aria-selected=true]{background:var(--soft)}#sug span{color:var(--mut);font-size:14px;font-weight:400;flex:none}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#10262c;color:#fff;border:1px solid #47666d;border-radius:8px;padding:10px 16px;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100% - 24px);z-index:9}#toast button{border:0;background:none;color:var(--sun);font-weight:600;min-height:32px}
 @media(max-width:480px){header h1{font-size:32px}.ev{grid-template-columns:54px 34px minmax(0,1fr)}.ev::before{left:70px}.ev time{font-size:14px}.b{padding:0 12px}.lk{grid-template-columns:minmax(0,1fr) auto}.lk input:first-child{grid-column:1/-1}}
 </style>
 <dialog id="ed" aria-labelledby="edt"><form id="edf" method="dialog" novalidate></form></dialog>
 <dialog id="im" aria-labelledby="imt"><form id="imf" method="dialog" novalidate></form></dialog>
-<div id="toast" role="status" hidden></div><datalist id="towns"></datalist>
+<div id="toast" role="status" hidden></div>
 <script>
 // Beépített helynévtár: név(/más név)|szélesség|hosszúság|szint (1 = nagyváros … 4 = helyszín, térképen nem feliratozott)
 const GAZ=`Budapest|47.498|19.040|1
@@ -572,7 +574,6 @@ const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return 
 /* helynevek */
 const gaz=[],gidx=new Map();
 for(const l of GAZ.split('\n')){const [n,a,o,t]=l.split('|'),ns=n.split('/'),g={name:ns[0],lat:+a,lon:+o,t:+t};gaz.push(g);for(const x of ns)if(!gidx.has(norm(x)))gidx.set(norm(x),g)}
-$('towns').innerHTML=gaz.map(g=>`<option value="${esc(g.name)}">`).join('');
 const venues=[...gidx].filter(([n,g])=>g.t==4&&n.length>2);
 // city:true = csak a várost ismerjük fel, a pontos helyszínt keresni kell
 const geo=name=>{const n=norm(name),at=(g,city)=>g?{lat:g.lat,lon:g.lon,...(city?{city:true}:{})}:null;if(!n)return null;
@@ -737,14 +738,14 @@ function select(id,scroll){sel=id;render();const e=items.find(x=>x.id==id);if(!e
 /* szerkesztő */
 let ed=null;
 function readEd(){if(!ed)return;const f=$('edf');for(const k of['title','date','end','detail','who','note'])ed[k]=$('e-'+k).value.trim();ed.type=f.querySelector('[data-t][aria-pressed=true]')?.dataset.t||ed.type;
- f.querySelectorAll('.pl input').forEach((x,i)=>{const n=x.value.trim(),p=ed.places[i];if(p.name!=n){const g=geo(n);ed.places[i]=p.pick&&(!g||g.city)?{...p,name:n}:{name:n,...g,...(ed.id&&has(p)&&!p.city?{prev:{lat:p.lat,lon:p.lon}}:{})}}});
+ f.querySelectorAll('.pl input').forEach((x,i)=>{const n=x.value.trim(),p=ed.places[i];if(p.name!=n){const g=known(n)||geo(n);ed.places[i]=p.pick&&(!g||g.city)?{...p,name:n}:{name:n,...g,...(ed.id&&has(p)&&!p.city?{prev:{lat:p.lat,lon:p.lon}}:{})}}});
  ed.links=[...f.querySelectorAll('.lk')].map(r=>({url:r.children[0].value.trim(),title:r.children[1].value.trim()}))}
 function drawEd(){const e=ed;$('edf').innerHTML=`<h2 id="edt">${e.id?'Esemény szerkesztése':'Új esemény'}</h2>
 <div class="seg" role="group" aria-label="Típus">${TK.map(t=>`<button type="button" class="chip" style="--c:var(--${t})" data-t="${t}" aria-pressed="${e.type==t}">${T[t].i}${T[t].n}</button>`).join('')}</div>
-<label class="f">Cím<input id="e-title" value="${esc(e.title)}" placeholder="${{utazas:'Hétvége Prágában',sport:'Magyarország – Portugália',tura:'Rysy csúcstúra',koncert:'Az előadó neve',egyeb:''}[e.type]}"></label>
+<label class="f">Cím<input id="e-title" autocomplete="off" value="${esc(e.title)}" placeholder="${{utazas:'Hétvége Prágában',sport:'Magyarország – Portugália',tura:'Rysy csúcstúra',koncert:'Az előadó neve',egyeb:''}[e.type]}"></label>
 <div class="g2"><label class="f">Mikor<input id="e-date" value="${esc(e.date)}" placeholder="2024-07-15" autocomplete="off"><small>Elég az év vagy az év és hónap is: 2009, 2009-08</small></label><label class="f">Meddig<input id="e-end" value="${esc(e.end)}" placeholder="Többnapos eseménynél" autocomplete="off"></label></div>
-<div class="f">${e.type=='koncert'||e.type=='sport'?'Helyszín':'Hely'}<div>${e.places.map((p,i)=>`<div class="pl"><input class="wide" id="e-p${i}" list="towns" value="${esc(p.name)}" aria-label="${i+1}. hely" placeholder="${{koncert:'Budapest, A38',sport:'Budapest, Puskás Aréna',tura:'Csúcs vagy település'}[e.type]||'Település vagy helyszín'}" autocomplete="off"><button type="button" class="b" data-find="${i}">Keresés</button><button type="button" class="b" data-pick="${i}">Térképen</button><button type="button" class="b" data-rmp="${i}" aria-label="Hely törlése">×</button><small class="${has(p)&&!p.city?'ok':''}">${pst(p)}</small><div class="hits">${hitsHtml(p,i)}</div></div>`).join('')}<button type="button" class="b" data-addp>${e.places.length?'További megálló':'Hely megadása'}</button></div></div>
-<div class="g2"><label class="f"><span id="e-dl">${T[e.type].d}</span><input id="e-detail" value="${esc(e.detail)}"></label><label class="f">Kivel voltam<input id="e-who" value="${esc(e.who)}"></label></div>
+<div class="f">${e.type=='koncert'||e.type=='sport'?'Helyszín':'Hely'}<div>${e.places.map((p,i)=>`<div class="pl"><input class="wide" id="e-p${i}" value="${esc(p.name)}" aria-label="${i+1}. hely" placeholder="${{koncert:'Budapest, A38',sport:'Budapest, Puskás Aréna',tura:'Csúcs vagy település'}[e.type]||'Település vagy helyszín'}" autocomplete="off"><button type="button" class="b" data-find="${i}">Keresés</button><button type="button" class="b" data-pick="${i}">Térképen</button><button type="button" class="b" data-rmp="${i}" aria-label="Hely törlése">×</button><small class="${has(p)&&!p.city?'ok':''}">${pst(p)}</small><div class="hits">${hitsHtml(p,i)}</div></div>`).join('')}<button type="button" class="b" data-addp>${e.places.length?'További megálló':'Hely megadása'}</button></div></div>
+<div class="g2"><label class="f"><span id="e-dl">${T[e.type].d}</span><input id="e-detail" autocomplete="off" value="${esc(e.detail)}"></label><label class="f">Kivel voltam<input id="e-who" autocomplete="off" value="${esc(e.who)}"></label></div>
 <div class="f">Linkek<div>${e.links.map((l,i)=>`<div class="lk"><input id="e-u${i}" type="url" value="${esc(l.url)}" placeholder="https://" aria-label="Link címe"><input id="e-n${i}" value="${esc(l.title)}" placeholder="Felirat" aria-label="Link felirata"><button type="button" class="b" data-rml="${i}" aria-label="Link törlése">×</button></div>`).join('')}<button type="button" class="b" data-addl>Link hozzáadása</button></div></div>
 <label class="f">Jegyzet<textarea id="e-note" rows="4">${esc(e.note)}</textarea></label><p class="err" id="e-err" role="alert" hidden></p>
 <div class="foot"><button type="button" class="b" data-x>Mégse</button><button class="b p" type="submit" id="e-save">Mentés</button></div>`}
@@ -776,6 +777,37 @@ $('edf').addEventListener('submit',async v=>{v.preventDefault();readEd();const b
  for(const l of e.links)try{new URL(l.url)}catch{return bad('Ez nem érvényes link: '+l.url)}
  const id=e.id||newId();$('e-save').disabled=true;try{await save([clean(id,e)]);ed=null;$('ed').close();off.delete(e.type);if(!match(clean(id,e))){q='';$('q').value=''}setTimeout(()=>items.some(x=>x.id==id)&&select(id,true),60)}catch(x){bad(errText(x));$('e-save').disabled=false}});
 
+/* javaslatok a korábban felvett előadókból, helyszínekből, nevekből */
+const parts=t=>t.split(/[,;]/).map(x=>x.trim()).filter(Boolean);
+const own=()=>items.flatMap(e=>e.places).filter(p=>p.name&&has(p)&&!p.city);
+const known=n=>{n=norm(n);const p=n&&own().reverse().find(p=>norm(p.name)==n);return p?{lat:p.lat,lon:p.lon}:null};
+const tally=(l,k)=>{const m=new Map;for(const t of l){const n=norm(t);if(n)m.has(n)?m.get(n).c++:m.set(n,{t,k,c:1})}return[...m.values()].sort((a,b)=>b.c-a.c)};
+const artists=()=>items.filter(e=>e.type=='koncert').flatMap(e=>[e.title,...parts(e.detail)]);
+function pool(el){const id=el.id,pl=tally(own().map(p=>p.name),'korábbi helyszín');
+ if(id=='q')return[...tally(artists(),'előadó'),...tally(items.flatMap(e=>e.places.map(p=>p.name)),'helyszín'),...tally(items.filter(e=>e.type!='koncert').map(e=>e.title),'esemény')];
+ if(id=='e-who')return tally(items.flatMap(e=>parts(e.who)),'');
+ const t=$('edf').querySelector('[data-t][aria-pressed=true]')?.dataset.t;
+ if(id=='e-title')return t=='koncert'?tally(artists(),'korábbi előadó'):tally(items.filter(e=>e.type==t).map(e=>e.title),'');
+ if(id=='e-detail')return t=='koncert'?tally(artists(),'korábbi előadó'):[];
+ if(/^e-p\d+$/.test(id)){const s=new Set(pl.map(p=>norm(p.t)));return[...pl,...gaz.filter(g=>!s.has(norm(g.name))).map(g=>({t:g.name,k:g.t==4?'helyszín':''}))]}
+ return null}
+const sug=document.createElement('div');sug.id='sug';sug.hidden=true;sug.setAttribute('role','listbox');let sEl=null,sL=[],sI=-1;
+const multi=el=>el.id=='e-who'||el.id=='e-detail',seg=el=>multi(el)?el.value.slice(el.value.search(/[^,;]*$/)):el.value;
+const sHide=()=>{sug.hidden=true;sL=[];sI=-1;sEl?.removeAttribute('aria-activedescendant');sEl=null};
+function sShow(el){const P=pool(el);if(!P)return;const n=norm(seg(el));if(!n)return sHide();const w=n.split(' ');
+ const have=multi(el)?new Set(parts(el.value.slice(0,el.value.length-seg(el).length)).map(norm)):new Set;
+ const L=P.map(x=>({...x,n:norm(x.t)})).filter(x=>x.n!=n&&!have.has(x.n)&&w.every(q=>x.n.includes(q))),rk=x=>x.n.startsWith(n)?0:(' '+x.n).includes(' '+w[0])?1:2;
+ const L2=L.map((x,i)=>[rk(x)+(x.k?0:.5),i,x]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,7).map(x=>x[2]);if(!L2.length)return sHide();
+ sHide();sEl=el;sL=L2;const b=el.getBoundingClientRect();(el.closest('dialog')||document.body).append(sug);
+ sug.innerHTML=sL.map((x,i)=>`<div role="option" id="sug-${i}" data-s="${i}">${esc(x.t)}${x.k?`<span>${x.k}</span>`:''}</div>`).join('');Object.assign(sug.style,{left:b.left+'px',top:b.bottom+3+'px',width:b.width+'px'});sug.hidden=false}
+function sPick(i){const el=sEl,x=sL[i];if(!x)return;el.value=multi(el)?(el.value.slice(0,el.value.length-seg(el).length).replace(/([,;])\s*$/,'$1 ')+x.t):x.t;sHide();el.focus();
+ if(el.id=='q')el.dispatchEvent(new Event('input',{bubbles:true}));else if(/^e-p/.test(el.id)){const k=+el.id.slice(3);readEd();ed.places[k].hits=null;rowUp(k)}sHide()}
+document.addEventListener('input',e=>{if(e.target.tagName=='INPUT'&&e.isTrusted)sShow(e.target)});
+document.addEventListener('focusout',sHide);document.addEventListener('scroll',e=>{if(sEl&&e.target!=sug)sHide()},true);addEventListener('resize',sHide);
+sug.addEventListener('pointerdown',e=>e.preventDefault());sug.addEventListener('mousedown',e=>e.preventDefault());sug.addEventListener('click',e=>{const d=e.target.closest('[data-s]');if(d)sPick(+d.dataset.s)});
+document.addEventListener('keydown',e=>{if(!sEl)return;if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();sI=(sI+(e.key=='ArrowDown'?1:-1)+sL.length+(sI<0&&e.key=='ArrowUp'?1:0))%sL.length;[...sug.children].forEach((d,i)=>d.setAttribute('aria-selected',i==sI));sug.children[sI].scrollIntoView({block:'nearest'});sEl.setAttribute('aria-activedescendant','sug-'+sI)}
+ else if(e.key=='Enter'&&sI>=0){e.preventDefault();e.stopPropagation();sPick(sI)}else if(e.key=='Escape'){e.preventDefault();e.stopPropagation();sHide()}else if(e.key=='Enter')sHide()},true);
+
 /* import / export */
 const ROLES=[['title','Cím',/^(cim|nev|esemeny|megnevezes|program|title|event|name|meccs|koncert|eloado|tura|ut|utazas)\b/],['type','Típus',/^(tipus|kategoria|fajta|jelleg|type|category)/],['date','Dátum',/^(datum|mikor|kezd|indulas|ev\b|idopont|ido|date|start|tol\b|year|mettol)/],['end','Vége',/^(vege|meddig|befejez|erkezes|hazaerk|end|ig\b|zaras)/],['place','Hely',/^(hely|varos|telepules|uticel|cel\b|hova|hol|place|location|city|orszag|allomas|megallo)/],['coords','Koordináták',/^(koordinat|gps|coord)/],['lat','Szélesség',/^(szelesseg|lat)/],['lon','Hosszúság',/^(hosszusag|lon|lng)/],['detail','Eredmény, részlet',/^(eredmeny|reszlet|tav\b|km\b|fellep|result|detail)/],['who','Kivel',/^(kivel|resztvev|tarsasag|with|who)/],['note','Jegyzet',/^(jegyzet|megjegyzes|leiras|note|comment|description)/],['link','Link',/^(link|url|web|hivatkozas)/]];
 const typeOf=s=>{s=norm(s);return !s?null:/koncert|fesztival|zene|concert/.test(s)?'koncert':/tura|kirandul|hegy|hik/.test(s)?'tura':/sport|meccs|merkozes|verseny|futas|foci|kezi|forma|bringa|maraton|match/.test(s)?'sport':/ut\b|utaz|nyaral|varosnez|travel|trip/.test(s)?'utazas':'egyeb'};
@@ -791,7 +823,7 @@ function build(){const m=im.map,seen=new Set(items.map(key));im.out=[];im.dup=0;
   const pl=s('place').split(/\s*(?:;|→|->|\n)\s*/).filter(Boolean),title=s('title')||pl.join(', ');if(!title){im.bad++;continue}
   const dv=c('date'),d=parseDate(typeof dv.v=='number'?dv.v:dv.w),ev=c('end'),en=parseDate(typeof ev.v=='number'?ev.v:ev.w);
   const num=k=>{const x=parseFloat(s(k).replace(',','.'));return s(k)&&Number.isFinite(x)?x:null},co=s('coords').split(/[;\n]/).map(x=>{const n=x.match(/-?\d+(?:\.\d+)?/g);return n?.length==2?{lat:+n[0],lon:+n[1]}:null});
-  const places=pl.map((n,i)=>({name:n,...(co[i]||(i==0&&num('lat')!=null&&num('lon')!=null?{lat:num('lat'),lon:num('lon')}:geo(n)))}));
+  const places=pl.map((n,i)=>({name:n,...(co[i]||(i==0&&num('lat')!=null&&num('lon')!=null?{lat:num('lat'),lon:num('lon')}:known(n)||geo(n)))}));
   const links=[...new Set([...r.map(x=>x.l),...(s('link').match(/(?:https?:\/\/|www\.)[^\s,;]+/gi)||[])].filter(u=>u&&/^(https?:|www\.)/i.test(u)).map(u=>/^www/i.test(u)?'https://'+u:u))].map(url=>({title:'',url}));
   const e=clean(newId(),{title,type:typeOf(s('type'))||im.def,date:d?.date||'',end:en?.date&&en.date>(d?.date||'')?en.date:d?.end||'',places,detail:s('detail'),who:s('who'),note:s('note'),links});
   if(seen.has(key(e))){im.dup++;continue}seen.add(key(e));im.out.push(e)}}
