@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: merre-jartam
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    region: frankfurt
+    plan: starter            # lemez csak fizetős csomaghoz csatolható
+    healthCheckPath: /healthz
+    disk:
+      name: adatok
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: DATA_DIR
+        value: /data
+      - key: APP_PASSWORD    # a Render a létrehozáskor bekéri
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true

@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="hu"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Merre jártam</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--field:light-dark(#f3f8f7,#0c2229);--bg:light-dark(#d5e1e0,#071519);--ink:light-dark(#10262c,#e9f2f1);--mut:light-dark(#3b5056,#9db5b8);--line:light-dark(#a9bcbc,#23404a);--soft:light-dark(#c1d2d1,#10282f);
+--sea:light-dark(#0a4350,#05232b);--land:light-dark(#c9d7d3,#223f44);--border:light-dark(#728e8c,#0d2a31);--visited:light-dark(#eeb91f,#ad8415);--river:light-dark(#5b9dab,#12505f);--label:light-dark(#10262c,#f1f6f4);--halo:light-dark(#ffffffcc,#0b1f25cc);
+--top:#083642;--sun:#f5c02a;
+--utazas:light-dark(#ab2a15,#ff8a70);--sport:light-dark(#17459f,#86b0ff);--tura:light-dark(#1d602c,#79cf8a);--koncert:light-dark(#742089,#dc93f0);--egyeb:light-dark(#414c50,#b4c1c5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.b{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:6px;background:var(--field);font-weight:600}
+.b:hover{background:var(--soft)}.b.p{background:var(--sun);color:#10262c;border-color:var(--sun)}.b.p:hover{filter:brightness(1.06)}.b:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid light-dark(#c9371f,#ffcf33);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:9px 12px;border:1px solid light-dark(#8aa0a3,#47666d);border-radius:6px;background:var(--field)}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;background:var(--top);color:#fff;padding:12px max(16px,2vw)}
+header h1{font-size:36px}#stat{flex:1 1 200px;color:#d5ecee}
+.tools{display:flex;flex-wrap:wrap;gap:8px}.tools .b:not(.p){background:transparent;color:#fff;border-color:#ffffff80}.tools .b:not(.p):hover{background:#ffffff22}
+</style>
+<header><h1>Merre jártam</h1><span id="stat"></span>
+<div class="tools"><button class="b p" data-act="new">Új esemény</button><button class="b" data-act="import">Import Excelből</button><button class="b" data-act="export" id="exp">Export</button><form method="post" action="/logout"><button class="b">Kilépés</button></form></div></header>
+<style>
+main{display:grid}
+#mapbox{position:relative;height:46vh;min-height:300px;background:var(--sea);overflow:hidden;touch-action:none}
+#mapbox canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}#mapbox.pick canvas{cursor:crosshair}#mapbox.pick #pins{opacity:.35;pointer-events:none}
+#pins{position:absolute;inset:0;pointer-events:none}
+.pin{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;padding:0;border:2px solid #fff;border-radius:50%;background:var(--c);color:light-dark(#fff,#0b1f25);display:grid;place-items:center;pointer-events:auto;box-shadow:0 2px 4px #0006;font:700 15px "Barlow Condensed",sans-serif}
+.pin svg{width:18px;height:18px}.pin.n{background:#10262c;color:#fff}.pin.sel{outline:4px solid #10262c;z-index:3;transform:scale(1.25)}
+.zoom{position:absolute;right:12px;top:12px;display:grid;gap:6px}.zoom .b{width:44px;padding:0;font-size:20px}
+#mapmsg{position:absolute;left:12px;bottom:12px;color:#fff;background:#10262ccc;padding:6px 12px;border-radius:6px;max-width:calc(100% - 24px)}
+#osm{position:absolute;left:0;top:0;z-index:2;background:#ffffffd9;color:#10262c;font-size:13px;padding:1px 8px}
+#pickbar{position:absolute;inset:0 0 auto;background:var(--sun);color:#10262c;padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;font-weight:600;z-index:4}
+#group{position:absolute;left:12px;bottom:12px;width:min(340px,calc(100% - 24px));max-height:70%;overflow:auto;background:var(--bg);border-radius:8px;box-shadow:0 4px 18px #0006;padding:8px;z-index:4}
+#group button{display:block;width:100%;text-align:start;border:0;background:none;padding:10px;border-radius:5px;min-height:44px}#group button:hover{background:var(--soft)}
+@media(min-width:1000px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}#mapbox{position:sticky;top:0;height:100vh}}
+</style>
+<main>
+<section id="mapbox" aria-label="Térkép"><canvas id="cv"></canvas><div id="pins"></div>
+<div class="zoom"><button class="b" data-act="zin" aria-label="Nagyítás">+</button><button class="b" data-act="zout" aria-label="Kicsinyítés">−</button><button class="b" data-act="fit" aria-label="Minden hely mutatása"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button></div>
+<a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap közreműködők</a><div id="mapmsg">Térkép betöltése…</div><div id="pickbar" hidden><span>Kattints a térképen a helyre</span><button class="b" data-act="pickoff">Mégse</button></div><div id="group" hidden></div></section>
+<style>
+#side{padding:18px max(16px,2vw) 80px}
+#bar{display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{min-height:44px;padding:0 14px 0 10px;border-radius:22px;border:2px solid var(--c);background:none;display:inline-flex;align-items:center;gap:7px;font-weight:600}
+.chip svg{width:20px;height:20px;color:var(--c)}.chip[aria-pressed=true]{background:var(--c);color:var(--bg)}.chip[aria-pressed=true] svg{color:inherit}
+#years{display:flex;align-items:flex-end;gap:3px;height:104px;overflow-x:auto}
+#years button{flex:1 0 18px;max-width:56px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;border:0;background:none;padding:0;font-size:13px;color:var(--mut)}
+#years button:hover{background:var(--soft)}#years i{display:block;background:var(--c);width:100%}#years span{height:20px;overflow:visible;white-space:nowrap;text-align:center}
+.note{background:var(--soft);border-radius:8px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.yr{margin-top:30px}.yr h2{font-size:46px;display:flex;align-items:baseline;gap:12px;margin-bottom:6px}.yr h2 small{font:500 16px Barlow,sans-serif;color:var(--mut)}
+.ev{display:grid;grid-template-columns:74px 34px minmax(0,1fr);position:relative}
+.ev::before{content:"";position:absolute;left:90px;top:0;bottom:0;width:2px;background:var(--line)}
+.ev time{padding:14px 8px 0 0;text-align:end;color:var(--mut);font-size:15px;line-height:1.3}
+.dot{width:34px;height:34px;margin-top:10px;border-radius:50%;background:var(--c);color:var(--bg);display:grid;place-items:center;position:relative}.dot svg{width:20px;height:20px}
+.body{padding:4px 0 6px 10px}
+.hd{display:block;width:100%;text-align:start;border:0;background:none;padding:7px 8px;border-radius:6px}.hd:hover,.ev.on .hd{background:var(--soft)}
+.hd b{display:block;font:700 23px/1.15 "Barlow Condensed","Arial Narrow",sans-serif}.hd span{color:var(--mut)}.hd em{font-style:normal;font-weight:600;color:var(--c)}
+.links{display:flex;flex-wrap:wrap;gap:4px 14px;padding:2px 8px 6px}.links a{display:inline-block;padding:4px 0;font-weight:500;text-underline-offset:3px;overflow-wrap:anywhere}
+.more{padding:4px 8px 14px;display:grid;gap:12px}.more p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.find{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}.find label{display:flex;gap:10px;align-items:start}.find input{width:20px;min-height:20px;height:20px;flex:none;margin-top:2px}
+#empty{padding:8vh 0;max-width:34em}#empty h2{font-size:42px;margin-bottom:12px}#empty p{margin:0 0 18px}
+</style>
+<section id="side">
+<div id="demo" class="note" hidden style="margin-bottom:14px"><span>Ezek mintaadatok, nem mentődnek el.</span><button class="b" data-act="demooff">Minta bezárása</button></div>
+<div id="warn" class="note" hidden style="margin-bottom:14px"></div>
+<div id="bar" hidden><div class="row"><input id="q" type="search" placeholder="Keresés címben, helyben, jegyzetben" aria-label="Keresés" style="flex:1 1 220px;width:auto"><button class="b" id="ord" data-act="order"></button></div>
+<div class="row" id="chips"></div><div id="years" aria-label="Események évenként"></div><div id="missing" class="note" hidden></div></div>
+<div id="list"></div>
+<div id="empty" hidden><h2>Itt gyűlnek majd az élményeid</h2><p>Vedd fel az első utat, meccset, túrát vagy koncertet, vagy hozd át egyszerre az egészet az Excel-táblázatodból. Az oszlopneveket felismeri, és import előtt átnézheted az eredményt.</p><div class="row"><button class="b p" data-act="new">Új esemény</button><button class="b" data-act="import">Import Excelből</button><button class="b" data-act="demo">Minta megnézése</button></div></div>
+<p id="load">Események betöltése…</p>
+</section></main>
+<style>
+dialog{width:min(720px,calc(100% - 20px));max-height:calc(100% - 20px);border:0;border-radius:10px;background:var(--bg);color:var(--ink);padding:0;box-shadow:0 12px 50px #0008}dialog::backdrop{background:#06191ecc}
+dialog form{padding:20px;display:grid;gap:14px}dialog h2{font-size:32px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.f{display:grid;gap:4px;font-weight:600;align-content:start}.f input,.f select,.f textarea{font-weight:400}.f small,.hint{font-weight:400;color:var(--mut);font-size:14px}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px;margin-bottom:8px}.pl small{grid-column:1/-1;font-size:14px;color:var(--mut)}.pl small.ok{color:var(--tura)}
+.lk{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:8px;margin-bottom:8px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}.foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:var(--bg);padding:12px 0;margin-bottom:-20px;border-top:1px solid var(--line)}
+.err{color:var(--utazas);font-weight:600}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:start;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#10262c;color:#fff;border:1px solid #47666d;border-radius:8px;padding:10px 16px;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100% - 24px);z-index:9}#toast button{border:0;background:none;color:var(--sun);font-weight:600;min-height:32px}
+@media(max-width:480px){header h1{font-size:32px}.ev{grid-template-columns:54px 34px minmax(0,1fr)}.ev::before{left:70px}.ev time{font-size:14px}.b{padding:0 12px}.pl{grid-template-columns:minmax(0,1fr) auto}.pl .wide{grid-column:1/-1}.lk{grid-template-columns:minmax(0,1fr) auto}.lk input:first-child{grid-column:1/-1}}
+</style>
+<dialog id="ed" aria-labelledby="edt"><form id="edf" method="dialog" novalidate></form></dialog>
+<dialog id="im" aria-labelledby="imt"><form id="imf" method="dialog" novalidate></form></dialog>
+<div id="toast" role="status" hidden></div><datalist id="towns"></datalist>
+<script>
+// Beépített helynévtár: név(/más név)|szélesség|hosszúság|szint (1 = nagyváros … 4 = helyszín, térképen nem feliratozott)
+const GAZ=`Budapest|47.498|19.040|1
+Debrecen|47.532|21.624|2
+Szeged|46.253|20.148|2
+Miskolc|48.103|20.778|2
+Pécs|46.073|18.232|2
+Győr|47.687|17.635|2
+Nyíregyháza|47.955|21.717|2
+Kecskemét|46.906|19.691|2
+Székesfehérvár|47.190|18.411|2
+Szombathely|47.231|16.622|2
+Szolnok|47.175|20.196|2
+Tatabánya|47.585|18.404|3
+Kaposvár|46.359|17.796|2
+Békéscsaba|46.684|21.087|2
+Zalaegerszeg|46.842|16.844|2
+Veszprém|47.093|17.911|2
+Eger|47.902|20.377|2
+Sopron|47.685|16.590|2
+Nagykanizsa|46.453|16.991|3
+Dunaújváros|46.962|18.936|3
+Hódmezővásárhely|46.418|20.330|3
+Salgótarján|48.099|19.803|3
+Szekszárd|46.350|18.706|3
+Esztergom|47.786|18.740|3
+Baja|46.180|18.954|3
+Vác|47.776|19.136|3
+Gödöllő|47.597|19.355|3
+Gyöngyös|47.783|19.928|3
+Hatvan|47.667|19.669|3
+Pápa|47.330|17.467|3
+Ajka|47.102|17.559|3
+Gyula|46.646|21.279|3
+Orosháza|46.565|20.668|3
+Szentes|46.652|20.257|3
+Makó|46.217|20.479|3
+Cegléd|47.172|19.800|3
+Jászberény|47.500|19.910|3
+Mosonmagyaróvár|47.868|17.270|3
+Mohács|45.993|18.684|3
+Komló|46.193|18.261|3
+Siófok|46.904|18.058|3
+Balatonfüred|46.957|17.890|3
+Tihany|46.914|17.889|3
+Keszthely|46.768|17.243|3
+Hévíz|46.790|17.189|3
+Zamárdi|46.885|17.954|3
+Balatonlelle|46.783|17.676|3
+Balatonboglár|46.776|17.645|3
+Fonyód|46.755|17.557|3
+Badacsony/Badacsonytomaj|46.801|17.514|3
+Tapolca|46.882|17.441|3
+Sümeg|46.977|17.282|3
+Balatonalmádi|47.031|18.012|3
+Balatonvilágos|46.977|18.163|3
+Alsóörs|46.985|17.976|3
+Csopak|46.977|17.919|3
+Zánka|46.873|17.683|3
+Szigliget|46.803|17.437|3
+Velence|47.240|18.650|3
+Gárdony|47.198|18.622|3
+Agárd|47.190|18.590|3
+Visegrád|47.785|18.971|3
+Dobogókő|47.720|18.899|3
+Szentendre|47.669|19.076|3
+Nagymaros|47.790|18.959|3
+Kőszeg|47.388|16.541|3
+Bük|47.384|16.751|3
+Sárvár|47.254|16.935|3
+Zalakaros|46.553|17.126|3
+Harkány|45.850|18.236|3
+Villány|45.869|18.454|3
+Hajdúszoboszló|47.446|21.392|3
+Hortobágy|47.583|21.151|3
+Tiszafüred|47.620|20.760|3
+Mezőkövesd|47.808|20.570|3
+Tárd|47.877|20.602|3
+Csákberény|47.349|18.328|3
+Bogács|47.904|20.531|3
+Egerszalók|47.872|20.325|3
+Szilvásvárad|48.103|20.390|3
+Lillafüred|48.102|20.625|3
+Aggtelek|48.470|20.505|3
+Jósvafő|48.483|20.550|3
+Tokaj|48.117|21.413|3
+Sárospatak|48.320|21.574|3
+Sátoraljaújhely|48.396|21.655|3
+Zalaszentgrót|46.945|17.079|3
+Parád|47.923|20.030|3
+Mátrafüred|47.829|19.967|3
+Mátraháza|47.868|19.979|3
+Hollókő|47.998|19.592|3
+Balassagyarmat|48.073|19.294|3
+Paks|46.622|18.856|3
+Kalocsa|46.527|18.978|3
+Kiskunhalas|46.434|19.485|3
+Kiskunfélegyháza|46.712|19.844|3
+Ópusztaszer|46.486|20.087|3
+Bugac|46.688|19.683|3
+Zirc|47.264|17.873|3
+Bakonybél|47.254|17.729|3
+Tata|47.645|18.318|3
+Komárom|47.743|18.120|3
+Pannonhalma|47.549|17.755|3
+Érd|47.392|18.905|3
+Mogyoród|47.598|19.241|3
+Hungaroring|47.583|19.250|4
+Budaörs|47.462|18.958|3
+Felcsút|47.455|18.586|3
+Alcsútdoboz|47.428|18.603|3
+Csobánka|47.645|18.963|3
+Zebegény|47.801|18.909|3
+Kismaros|47.838|19.013|3
+Szarvas|46.867|20.553|3
+Mezőtúr|47.003|20.620|3
+Kisvárda|48.217|22.080|3
+Mátészalka|47.950|22.324|3
+Orfű|46.137|18.152|3
+Szigetvár|46.049|17.806|3
+Barcs|45.960|17.459|3
+Dombóvár|46.376|18.137|3
+Kékestető/Kékes|47.872|20.009|3
+Galyatető|47.917|19.926|3
+Bánkút|48.098|20.487|3
+Bél-kő|48.049|20.390|4
+Csóványos|47.904|18.967|3
+Prédikálószék|47.768|18.908|4
+Rám-szakadék|47.744|18.906|4
+Kőris-hegy|47.297|17.753|4
+Írott-kő|47.353|16.434|4
+Zengő|46.180|18.367|4
+Badacsony-hegy|46.803|17.494|4
+Szent György-hegy|46.841|17.447|4
+Pilis-tető|47.689|18.870|4
+Nagy-Milic|48.577|21.466|4
+Puskás Aréna|47.503|19.098|4
+Groupama Aréna/Ferencváros stadion|47.475|19.096|4
+Hidegkuti Nándor Stadion|47.491|19.110|4
+Papp László Sportaréna/Papp László Budapest Sportaréna/BS|47.502|19.106|4
+MVM Dome|47.467|19.093|4
+Tüskecsarnok|47.470|19.061|4
+Budapest Park|47.467|19.077|4
+Barba Negra|47.436|19.058|4
+Sziget Fesztivál/Hajógyári-sziget/Óbudai-sziget|47.552|19.053|4
+A38|47.476|19.063|4
+Müpa|47.470|19.071|4
+Nagyerdei Stadion|47.553|21.633|4
+Balaton Sound|46.885|17.954|4
+VOLT Fesztivál|47.670|16.570|4
+Bécs/Wien/Vienna|48.208|16.373|1
+Graz|47.071|15.439|2
+Salzburg|47.809|13.055|2
+Innsbruck|47.269|11.404|2
+Linz|48.306|14.286|2
+Klagenfurt|46.624|14.308|2
+Villach|46.611|13.856|3
+Hallstatt|47.562|13.649|3
+Semmering|47.635|15.829|3
+Schladming|47.394|13.687|3
+Zell am See|47.323|12.797|3
+Kaprun|47.272|12.760|3
+Nassfeld|46.561|13.276|3
+Rax|47.689|15.689|3
+Schneeberg|47.767|15.807|3
+Grossglockner|47.074|12.694|3
+Kismarton/Eisenstadt|47.846|16.523|3
+Pozsony/Bratislava|48.149|17.107|1
+Kassa/Košice|48.717|21.261|2
+Nyitra/Nitra|48.307|18.086|3
+Besztercebánya/Banská Bystrica|48.736|19.146|3
+Poprád/Poprad|49.056|20.298|3
+Ótátrafüred/Starý Smokovec|49.139|20.222|3
+Csorba-tó/Štrbské Pleso|49.120|20.063|3
+Tátralomnic/Tatranská Lomnica|49.166|20.281|3
+Magas-Tátra/Tátra|49.170|20.130|3
+Rysy|49.179|20.088|3
+Jasná|48.973|19.585|3
+Révkomárom/Komárno|47.763|18.128|3
+Rozsnyó/Rožňava|48.660|20.531|3
+Prága/Prague/Praha|50.076|14.438|1
+Brno/Brünn|49.195|16.607|2
+Ostrava|49.821|18.263|2
+Plzeň|49.738|13.374|2
+Český Krumlov|48.811|14.315|3
+Karlovy Vary|50.231|12.872|3
+Krakkó/Kraków/Krakow|50.065|19.945|2
+Varsó/Warszawa/Warsaw|52.230|21.012|1
+Wrocław|51.108|17.039|2
+Gdańsk/Gdansk|54.352|18.647|2
+Katowice|50.265|19.024|2
+Zakopane|49.299|19.949|3
+Auschwitz/Oświęcim|50.034|19.210|3
+Ljubljana|46.056|14.506|1
+Maribor|46.555|15.646|2
+Bled|46.369|14.114|3
+Bohinj|46.279|13.887|3
+Triglav|46.378|13.837|3
+Piran|45.528|13.568|3
+Koper|45.548|13.730|3
+Lendva/Lendava|46.565|16.451|3
+Postojna|45.775|14.214|3
+Zágráb/Zagreb|45.815|15.982|1
+Split|43.508|16.440|2
+Dubrovnik|42.651|18.094|2
+Zadar|44.119|15.232|2
+Šibenik|43.735|15.895|3
+Rijeka|45.327|14.442|2
+Pula|44.867|13.850|2
+Rovinj|45.081|13.639|3
+Poreč|45.227|13.594|3
+Makarska|43.297|17.018|3
+Trogir|43.517|16.251|3
+Eszék/Osijek|45.555|18.696|2
+Plitvicei-tavak/Plitvice|44.880|15.616|3
+Krk|45.027|14.575|3
+Hvar|43.173|16.441|3
+Vir|44.300|15.085|3
+Omiš|43.445|16.690|3
+Paklenica|44.301|15.462|3
+Belgrád/Beograd/Belgrade|44.787|20.457|1
+Újvidék/Novi Sad|45.267|19.834|2
+Szabadka/Subotica|46.100|19.665|2
+Szarajevó/Sarajevo|43.856|18.413|1
+Mostar|43.343|17.808|3
+Kotor|42.424|18.771|3
+Budva|42.291|18.840|3
+Podgorica|42.441|19.263|1
+Tirana|41.328|19.819|1
+Szkopje/Skopje|41.998|21.425|1
+Ohrid|41.117|20.802|3
+Szófia/Sofia|42.698|23.322|1
+Várna/Varna|43.214|27.915|2
+Burgasz/Burgas|42.504|27.463|2
+Napospart/Sunny Beach|42.695|27.710|3
+Bukarest/București/Bucharest|44.427|26.103|1
+Kolozsvár/Cluj-Napoca/Cluj|46.771|23.624|2
+Nagyvárad/Oradea|47.047|21.919|2
+Arad|46.187|21.312|3
+Temesvár/Timișoara|45.749|21.209|2
+Marosvásárhely/Târgu Mureș|46.542|24.557|3
+Brassó/Brașov|45.658|25.601|2
+Nagyszeben/Sibiu|45.793|24.121|2
+Csíkszereda/Miercurea Ciuc|46.360|25.802|3
+Csíksomlyó|46.378|25.826|3
+Székelyudvarhely/Odorheiu Secuiesc|46.305|25.293|3
+Sepsiszentgyörgy|45.864|25.788|3
+Segesvár/Sighișoara|46.219|24.792|3
+Gyergyószentmiklós|46.722|25.600|3
+Torockó/Rimetea|46.453|23.570|3
+Tordai-hasadék|46.563|23.677|3
+Gyilkos-tó|46.789|25.787|3
+Szent Anna-tó|46.126|25.888|3
+Szováta/Sovata|46.596|25.074|3
+Parajd/Praid|46.551|25.128|3
+Tusnádfürdő|46.147|25.861|3
+Gyulafehérvár/Alba Iulia|46.067|23.570|3
+Nagybánya/Baia Mare|47.657|23.568|3
+Kijev/Kyiv|50.450|30.523|1
+Lemberg/Lviv|49.840|24.030|2
+Ungvár/Uzhhorod|48.621|22.288|3
+Munkács/Mukachevo|48.439|22.718|3
+Beregszász/Berehove|48.206|22.644|3
+Isztambul/Istanbul|41.008|28.978|1
+Antalya|36.897|30.713|2
+Ankara|39.933|32.860|1
+Alanya|36.544|31.999|3
+Kappadókia/Göreme|38.643|34.829|3
+Athén/Athens|37.984|23.728|1
+Szaloniki/Thessaloniki|40.640|22.944|2
+Korfu/Corfu|39.624|19.922|3
+Kréta/Crete/Heraklion|35.339|25.144|2
+Santorini|36.393|25.461|3
+Rodosz/Rhodes|36.434|28.217|3
+Zakynthos/Zakinthosz|37.788|20.899|3
+Meteora|39.721|21.631|3
+Olimposz/Olympus|40.086|22.358|3
+Róma/Rome/Roma|41.903|12.496|1
+Milánó/Milan/Milano|45.464|9.190|1
+Olasz Velence/Venezia/Venice|45.441|12.316|2
+Firenze/Florence|43.770|11.256|2
+Nápoly/Naples/Napoli|40.852|14.268|2
+Bologna|44.494|11.343|2
+Torino/Turin|45.070|7.687|2
+Verona|45.438|10.992|2
+Pisa|43.723|10.402|3
+Genova|44.406|8.946|2
+Trieszt/Trieste|45.650|13.777|2
+Bari|41.117|16.872|2
+Palermo|38.116|13.362|2
+Catania|37.508|15.083|2
+Rimini|44.060|12.565|3
+Bibione|45.635|13.034|3
+Lignano|45.690|13.133|3
+Garda-tó/Garda|45.600|10.660|3
+Riva del Garda|45.886|10.841|3
+Cinque Terre|44.128|9.710|3
+Imola|44.353|11.714|3
+Monza|45.584|9.274|3
+Cortina d’Ampezzo|46.540|12.136|3
+Tre Cime/Drei Zinnen|46.619|12.302|3
+Kronplatz|46.738|11.957|3
+Vatikán|41.902|12.453|4
+Valletta/Málta/Malta|35.899|14.514|1
+Berlin|52.520|13.405|1
+München/Munich|48.137|11.576|1
+Hamburg|53.551|9.994|1
+Köln/Cologne|50.938|6.960|2
+Frankfurt|50.110|8.682|2
+Drezda/Dresden|51.050|13.737|2
+Lipcse/Leipzig|51.340|12.373|2
+Stuttgart|48.776|9.183|2
+Nürnberg/Nuremberg|49.452|11.077|2
+Dortmund|51.514|7.465|2
+Düsseldorf|51.228|6.773|2
+Gelsenkirchen|51.518|7.086|3
+Bréma/Bremen|53.079|8.802|2
+Hannover|52.376|9.732|2
+Kiel|54.323|10.123|3
+Flensburg|54.794|9.447|3
+Párizs/Paris|48.857|2.352|1
+Marseille|43.297|5.370|2
+Lyon|45.764|4.836|2
+Nizza/Nice|43.710|7.262|2
+Bordeaux|44.838|-0.579|2
+Saint-Étienne|45.440|4.387|3
+Toulouse|43.605|1.444|2
+Strasbourg|48.573|7.752|2
+Lille|50.629|3.057|2
+Chamonix/Mont Blanc|45.924|6.869|3
+Monaco|43.738|7.425|2
+London|51.507|-0.128|1
+Manchester|53.481|-2.243|2
+Liverpool|53.408|-2.992|2
+Birmingham|52.486|-1.890|2
+Edinburgh|55.953|-3.188|2
+Glasgow|55.864|-4.252|2
+Cardiff|51.482|-3.179|2
+Dublin|53.350|-6.260|1
+Belfast|54.597|-5.930|2
+Amszterdam/Amsterdam|52.368|4.904|1
+Rotterdam|51.924|4.478|2
+Eindhoven|51.442|5.470|3
+Hága/Den Haag|52.071|4.301|2
+Brüsszel/Brussels|50.850|4.352|1
+Brugge|51.209|3.225|3
+Antwerpen|51.219|4.402|2
+Spa|50.492|5.864|3
+Luxembourg/Luxemburg|49.612|6.130|1
+Zürich|47.377|8.542|2
+Genf/Geneva|46.204|6.143|2
+Bern|46.948|7.447|1
+Bázel/Basel|47.560|7.589|2
+Luzern|47.050|8.309|3
+Interlaken|46.686|7.863|3
+Zermatt/Matterhorn|46.021|7.749|3
+Vaduz|47.141|9.521|3
+Madrid|40.417|-3.704|1
+Barcelona|41.387|2.170|1
+Valencia|39.470|-0.376|2
+Sevilla|37.389|-5.984|2
+Málaga|36.721|-4.421|2
+Granada|37.177|-3.598|2
+Bilbao|43.263|-2.935|2
+Mallorca/Palma|39.570|2.650|2
+Ibiza|38.907|1.421|3
+Santiago de Compostela|42.878|-8.545|2
+Tenerife|28.292|-16.629|2
+Gran Canaria|28.124|-15.436|2
+Lisszabon/Lisbon/Lisboa|38.722|-9.139|1
+Porto|41.158|-8.629|2
+Algarve/Faro|37.019|-7.930|3
+Madeira/Funchal|32.650|-16.908|2
+Koppenhága/Copenhagen|55.676|12.568|1
+Stockholm|59.329|18.069|1
+Göteborg|57.709|11.975|2
+Malmö|55.605|13.004|2
+Oslo|59.914|10.752|1
+Bergen|60.393|5.324|2
+Tromsø|69.649|18.956|2
+Lofoten|68.150|13.610|3
+Nordkapp|71.170|25.783|3
+Helsinki|60.170|24.938|1
+Rovaniemi|66.504|25.729|3
+Tallinn|59.437|24.754|1
+Riga|56.950|24.105|1
+Vilnius|54.687|25.280|1
+Reykjavík|64.147|-21.943|1
+Moszkva/Moscow|55.756|37.617|1
+Szentpétervár|59.931|30.361|1
+Ciprus/Larnaca|34.900|33.623|2
+Tbiliszi/Tbilisi|41.715|44.827|1
+Jereván|40.179|44.499|1
+Baku|40.409|49.867|1
+Kairó/Cairo|30.044|31.236|1
+Hurghada|27.258|33.812|2
+Sharm el-Sheikh|27.916|34.330|3
+Tunisz/Tunis|36.807|10.182|1
+Marrakes/Marrakech|31.630|-7.981|2
+Tel-Aviv|32.085|34.782|1
+Jeruzsálem|31.768|35.214|2
+Petra|30.329|35.444|3
+Dubaj/Dubai|25.205|55.271|1
+Abu-Dzabi/Abu Dhabi|24.454|54.377|2
+Doha/Katar|25.285|51.531|1
+Újdelhi/Delhi|28.614|77.209|1
+Mumbai|19.076|72.878|1
+Katmandu|27.717|85.324|1
+Everest-alaptábor|28.003|86.852|3
+Bangkok|13.756|100.502|1
+Phuket|7.880|98.392|2
+Hanoi|21.028|105.834|1
+Szingapúr/Singapore|1.352|103.820|1
+Bali|-8.409|115.189|2
+Hongkong|22.319|114.169|1
+Peking/Beijing|39.904|116.407|1
+Sanghaj/Shanghai|31.230|121.474|1
+Szöul/Seoul|37.567|126.978|1
+Tokió/Tokyo|35.676|139.650|1
+Kiotó/Kyoto|35.012|135.768|2
+Oszaka|34.694|135.502|2
+Sydney|-33.869|151.209|1
+Melbourne|-37.814|144.963|1
+Auckland|-36.849|174.763|1
+Fokváros/Cape Town|-33.925|18.424|1
+Zanzibár|-6.165|39.202|2
+Kilimandzsáró|-3.067|37.356|3
+Nairobi|-1.292|36.822|1
+New York|40.713|-74.006|1
+Washington|38.907|-77.037|1
+Boston|42.360|-71.059|2
+Chicago|41.878|-87.630|1
+Miami|25.762|-80.192|1
+Orlando|28.538|-81.379|2
+Los Angeles|34.052|-118.244|1
+San Francisco|37.775|-122.419|1
+Las Vegas|36.170|-115.140|2
+Grand Canyon|36.057|-112.144|3
+Toronto|43.653|-79.383|1
+Montréal|45.502|-73.567|2
+Vancouver|49.283|-123.121|1
+Mexikóváros|19.433|-99.133|1
+Cancún|21.161|-86.852|2
+Havanna|23.114|-82.367|1
+Punta Cana|18.582|-68.405|3
+Rio de Janeiro|-22.907|-43.173|1
+Buenos Aires|-34.604|-58.382|1
+Lima|-12.046|-77.043|1
+Machu Picchu|-13.163|-72.545|3`;
+</script>
+<script>
+// Kapcsolat a szerverrel (server.js)
+const api=async(u,o)=>{let r;try{r=await fetch(u,o)}catch{throw{code:'unavailable'}}if(r.status==401){location.reload();throw{code:'login'}}if(!r.ok)throw{code:'server'};return r.json()};
+const backend={listen(next,error){const go=()=>api('/api/events').then(next,error);go();document.addEventListener('visibilitychange',()=>document.hidden||go());backend.refresh=go},
+ set:(id,d)=>api('/api/events/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),
+ del:id=>api('/api/events/'+id,{method:'DELETE'}),geocode:q=>api('/api/geocode?q='+encodeURIComponent(q)),
+ async download({filename,data}){const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}};
+</script>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[łø]/g,c=>c=='ł'?'l':'o').replace(/[^a-z0-9]+/g,' ').trim();
+const ic=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const T={
+ utazas:{n:'Utazás',d:'Program',i:ic('<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M9 8V5h6v3M9 8v12M15 8v12"/>')},
+ sport:{n:'Sport',d:'Eredmény',i:ic('<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4c0 4 1 5 3 5M17 6h3c0 4-1 5-3 5M12 15v5M8 20h8"/>')},
+ tura:{n:'Túra',d:'Táv, útvonal',i:ic('<path d="M2 20 9 7l4 7 3-4 6 10z"/>')},
+ koncert:{n:'Koncert',d:'Fellépők',i:ic('<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>')},
+ egyeb:{n:'Egyéb',d:'Részletek',i:ic('<path d="m12 4 2.4 5 5.6.8-4 3.9 1 5.5-5-2.7-5 2.7 1-5.5-4-3.9 5.6-.8z"/>')}};
+const TK=Object.keys(T),ty=t=>T[t]?t:'egyeb';
+const MON=['jan.','febr.','márc.','ápr.','máj.','jún.','júl.','aug.','szept.','okt.','nov.','dec.'];
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+
+/* helynevek */
+const gaz=[],gidx=new Map();
+for(const l of GAZ.split('\n')){const [n,a,o,t]=l.split('|'),ns=n.split('/'),g={name:ns[0],lat:+a,lon:+o,t:+t};gaz.push(g);for(const x of ns)if(!gidx.has(norm(x)))gidx.set(norm(x),g)}
+$('towns').innerHTML=gaz.map(g=>`<option value="${esc(g.name)}">`).join('');
+const geo=name=>{const f=s=>{const g=gidx.get(norm(s));return g&&{lat:g.lat,lon:g.lon}};
+ return f(name)||String(name).split(/[,()]|\s[-–]\s/).map(f).find(Boolean)||null};
+const has=p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lon);
+
+/* dátum: 'ÉÉÉÉ' | 'ÉÉÉÉ-HH' | 'ÉÉÉÉ-HH-NN' */
+const p2=n=>String(n).padStart(2,'0');
+const mk=(y,m,d)=>{y=+y;if(y<1900||y>2100)return null;if(!m)return''+y;m=+m;if(m<1||m>12)return null;if(!d)return y+'-'+p2(m);d=+d;return d<1||d>new Date(y,m,0).getDate()?null:y+'-'+p2(m)+'-'+p2(d)};
+const MN=['jan','feb','mar','apr','maj','jun','jul','aug','sze','okt','nov','dec'];
+function parseDate(v){ // → {date,end}
+ if(typeof v=='number'){if(v>=1900&&v<=2100&&v%1==0)return{date:''+v,end:''};if(v>20000&&v<80000){const d=new Date(Math.round((Math.floor(v)-25569)*864e5));return{date:mk(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate()),end:''}}return null}
+ let s=String(v??'').trim();if(!s)return null;
+ if(/^\d{5}$/.test(s))return parseDate(+s);
+ s=s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s\d{1,2}:\d\d.*$/,'').replace(/[a-z]{3,}/g,w=>{const i=MN.indexOf(w.slice(0,3));return i<0?' ':' '+(i+1)+' '});
+ let m=s.match(/^(\d{1,2})[.\/-]\s*(\d{1,2})[.\/-]\s*(\d{4})/);
+ if(m){const e=s.slice(m[0].length).match(/(\d{1,2})[.\/-]\s*(\d{1,2})[.\/-]\s*(\d{4})/);const us=+m[2]>12,g=a=>us?mk(a[3],a[1],a[2]):mk(a[3],a[2],a[1]);const d=g(m);return d?{date:d,end:e&&g(e)||''}:null}
+ m=s.match(/(19|20)\d\d/);if(!m)return null;
+ const y=m[0],n=(s.slice(m.index+4).match(/\d+/g)||[]).map(Number);
+ const [a,b,c,d,e]=n;
+ if(a>1900)return{date:y,end:''+a};
+ const date=mk(y,a,b)||mk(y);let end='';
+ if(c>1900)end=mk(c,d,e)||'';else if(c&&d)end=mk(y,c,d)||'';else if(c)end=mk(y,a,c)||'';
+ return{date,end:end>date?end:''}}
+function fmt(e){const [y,m,d]=(e.date||'').split('-');if(!m)return y?'':'';let s=MON[m-1]+(d?' '+ +d+'.':'');
+ if(e.end&&e.end!=e.date){const [Y,M,D]=e.end.split('-');s+='–'+(Y!=y?Y+'. ':'')+(M&&(M!=m||Y!=y)?MON[M-1]+' ':'')+(D?+D+'.':'')}return s}
+const today=()=>{const d=new Date;return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
+
+/* állapot */
+let items=[],demo=false,db=backend,sample=true,dl={save:backend.download},ready=false,sel=null,asc=!!store.get('mj-asc'),off=new Set(store.get('mj-off')||[]),q='';
+const geoOff={};
+const DEMO=[['Hétvége Prágában','utazas','2015-10-23','2015-10-25','Prága','','Óváros, Károly híd, Vyšehrad',[]],
+['Magyarország – Portugália','sport','2016-06-22','','Lyon','3:3','Foci-Eb, csoportmeccs',[['Az F csoport (Wikipedia)','https://en.wikipedia.org/wiki/UEFA_Euro_2016_Group_F']]],
+['Depeche Mode','koncert','2017-05-22','','Budapest, Groupama Aréna','Global Spirit Tour','',[['A turné (Wikipedia)','https://en.wikipedia.org/wiki/Global_Spirit_Tour']]],
+['Adriai körút','utazas','2018-08-04','2018-08-14','Zadar; Split; Dubrovnik; Mostar','Négy megálló autóval','',[]],
+['Rysy csúcstúra','tura','2019-08-17','','Rysy','21 km, 1150 m szint','Csorba-tótól indulva',[]],
+['Kékestető téli túra','tura','2021-01','','Kékestető','14 km','',[]],
+['Balatonkerülés','sport','2022-05-14','2022-05-15','Balatonfüred; Keszthely; Siófok','205 km bringa','',[]],
+['Róma','utazas','2023-04-08','2023-04-12','Róma','','',[]],
+['Hungaroring, Forma–1','sport','2023-07-23','','Hungaroring','','',[]],
+['Bakonyi kör','tura','2024-10-12','','Bakonybél','18 km','',[]]].map((a,i)=>({id:'d'+i,title:a[0],type:a[1],date:a[2],end:a[3],places:a[4].split('; ').map(n=>({name:n,...geo(n)})),detail:a[5],note:a[6],who:'',links:a[7].map(l=>({title:l[0],url:l[1]}))}));
+
+const clean=(id,d)=>({id,title:String(d.title||'Névtelen'),type:ty(d.type),date:String(d.date||''),end:String(d.end||''),detail:String(d.detail||''),note:String(d.note||''),who:String(d.who||''),
+ places:(Array.isArray(d.places)?d.places:[]).map(p=>({name:String(p?.name||''),...(has(p)?{lat:p.lat,lon:p.lon}:{}),...(p?.approx?{approx:true}:{})})),
+ links:(Array.isArray(d.links)?d.links:[]).filter(l=>/^https?:\/\//i.test(l?.url)).map(l=>({title:String(l.title||''),url:String(l.url)}))});
+const body=({id,...r})=>r;
+const newId=()=>'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+async function save(list,progress){
+ if(demo||!db){for(const e of list){const i=items.findIndex(x=>x.id==e.id);i<0?items.push(e):items[i]=e}render();return}
+ let n=0;const qd=[...list],run=async()=>{for(let e;e=qd.shift();){const w=()=>db.set(e.id,body(e));
+  try{await w()}catch(x){if(x?.code!='unavailable'&&x?.code!='resource_exhausted')throw x;await new Promise(r=>setTimeout(r,1200+Math.random()*1500));await w()}
+  progress?.(++n)}};
+ try{await Promise.all([run(),run(),run()])}finally{await db.refresh()}}
+const errText=e=>'Nem sikerült menteni. Próbáld újra egy kicsit később.';
+async function del(id){const e=items.find(x=>x.id==id);if(!e)return;try{if(demo||!db){items=items.filter(x=>x.id!=id);render()}else{await db.del(id);await db.refresh()};if(sel==id)sel=null;
+ toast('Törölve: '+e.title,'Visszavonás',()=>save([e]).catch(x=>toast(errText(x))))}catch(x){toast(errText(x))}}
+let tt;function toast(m,b,fn){const t=$('toast');t.textContent=m;if(b){const x=document.createElement('button');x.textContent=b;x.onclick=()=>{t.hidden=true;fn()};t.append(x)}t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,b?9000:5000)}
+
+/* lista */
+const match=e=>!off.has(e.type)&&(!q||norm([e.title,e.detail,e.note,e.who,e.date,...e.places.map(p=>p.name)].join(' ')).includes(q));
+const shown=()=>items.filter(match).sort((a,b)=>(a.date<b.date?-1:a.date>b.date?1:a.title.localeCompare(b.title,'hu'))*(asc?1:-1));
+const lname=l=>{if(l.title)return l.title;try{return new URL(l.url).hostname.replace(/^www\./,'')}catch{return l.url}};
+function searchLinks(e){const s=[e.title,e.type=='tura'?'túra':'',e.places[0]?.name,e.date.slice(0,4)].filter(Boolean).join(' '),u=encodeURIComponent(s);
+ return[['Google','https://www.google.com/search?q='+u],['YouTube','https://www.youtube.com/results?search_query='+u],...(e.type=='koncert'?[['setlist.fm','https://www.setlist.fm/search?query='+encodeURIComponent(e.title+' '+e.date.slice(0,4))]]:[])]}
+function evHtml(e){const on=sel==e.id,pn=e.places.map(p=>p.name).filter(Boolean).join(' → ');
+ return `<article class="ev${on?' on':''}" id="ev-${esc(e.id)}" style="--c:var(--${e.type})"><time>${esc(fmt(e))}</time><div class="dot" title="${T[e.type].n}">${T[e.type].i}</div><div class="body">
+<button class="hd" data-act="sel" data-id="${esc(e.id)}" aria-expanded="${on}"><b>${esc(e.title)}</b><span>${[esc(pn),e.detail&&`<em>${esc(e.detail)}</em>`,e.date>today()&&'tervezett'].filter(Boolean).join(' · ')||T[e.type].n}</span></button>
+${e.links.length?`<div class="links">${e.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(lname(l))}</a>`).join('')}</div>`:''}
+${on?`<div class="more">${e.who?`<p>Velem volt: ${esc(e.who)}</p>`:''}${e.note?`<p>${esc(e.note)}</p>`:''}
+<div class="row"><button class="b" data-act="edit" data-id="${esc(e.id)}">Szerkesztés</button><button class="b" data-act="del" data-id="${esc(e.id)}">Törlés</button></div>
+<div class="links" style="padding:0"><span style="padding:4px 0;color:var(--mut)">Keresés itt:</span>${searchLinks(e).map(l=>`<a href="${esc(l[1])}" target="_blank" rel="noopener">${l[0]}</a>`).join('')}</div></div>`:''}</div></article>`}
+function render(){
+ const any=items.length>0;$('load').hidden=ready||demo;$('empty').hidden=!(ready||demo)||any;$('bar').hidden=!any;$('demo').hidden=!demo;$('exp').hidden=!dl||!any||demo;
+ const list=shown(),all=[...items],cs=countries(all);
+ const yrs=all.map(e=>+e.date.slice(0,4)).filter(Boolean);
+ $('stat').textContent=any?[all.length+' esemény',cs.length?cs.length+' ország':'',yrs.length?Math.min(...yrs)+' óta':''].filter(Boolean).join(', '):'';$('stat').title=cs.map(cname).sort((a,b)=>a.localeCompare(b,'hu')).join(', ');
+ $('ord').textContent=asc?'Régi elöl':'Friss elöl';
+ $('chips').innerHTML=TK.filter(t=>all.some(e=>e.type==t)).map(t=>`<button class="chip" id="chip-${t}" style="--c:var(--${t})" data-act="type" data-id="${t}" aria-pressed="${!off.has(t)}">${T[t].i}${T[t].n} ${all.filter(e=>e.type==t).length}</button>`).join('');
+ const by=new Map;for(const e of list){const y=e.date.slice(0,4)||'Dátum nélkül';by.has(y)?by.get(y).push(e):by.set(y,[e])}
+ const ys=[...by.keys()].filter(y=>+y).map(Number);let h='';
+ if(ys.length){const a=Math.min(...ys),b=Math.max(...ys),mx=Math.max(...ys.map(y=>by.get(''+y).length)),st=b-a>18?5:b-a>9?2:1;
+  for(let y=a;y<=b;y++){const L=by.get(''+y)||[];h+=`<button data-act="year" data-id="${y}" aria-label="${y}: ${L.length} esemény" title="${y}: ${L.length} esemény" ${L.length?'':'disabled'}>${TK.map(t=>{const n=L.filter(e=>e.type==t).length;return n?`<i style="--c:var(--${t});height:${n/mx*78}px"></i>`:''}).join('')}<span>${y%st==0||a==b?y:''}</span></button>`}}
+ $('years').innerHTML=h;$('years').hidden=!h;
+ $('list').innerHTML=any&&!list.length?'<p style="margin-top:24px">Nincs a szűrésnek megfelelő esemény.</p>':[...by].map(([y,L])=>`<section class="yr" id="y-${esc(y)}"><h2>${esc(y)}<small>${L.length} esemény</small></h2>${L.map(evHtml).join('')}</section>`).join('');
+ const ms=missing(),n=ms.length;$('missing').hidden=!n;
+ if(n)$('missing').innerHTML=`<span>${n} hely még nincs a térképen${n<=4?': '+esc(ms.join(', ')):''}. ${sample?'':'Szerkesztésnél a térképen kijelölheted.'}</span>${sample&&!demo?`<button class="b" data-act="geocode" ${geoOff.busy?'disabled':''}>${geoOff.busy?'Keresés…':'Helyek megkeresése'}</button>`:''}`;
+ pins()}
+const missing=()=>[...new Set(items.flatMap(e=>e.places).filter(p=>p.name&&!has(p)&&!geoOff[norm(p.name)]).map(p=>p.name))];
+
+/* térkép */
+let d3r=null,Z=null,tr={k:9,x:0,y:0},W=0,H=0,M=null,feats=null,moved=false,picking=null;
+const cv=$('cv'),box=$('mapbox'),R=1000/(2*Math.PI);
+const wx=lon=>500+lon*Math.PI/180*R,wy=lat=>500-Math.log(Math.tan(Math.PI/4+Math.max(-85,Math.min(85,lat))*Math.PI/360))*R;
+const probe=document.createElement('i');probe.hidden=true;document.body.append(probe);let pal=null;
+const colors=()=>pal||=Object.fromEntries(['sea','land','border','visited','river','label','halo',...TK].map(k=>(probe.style.color=`var(--${k})`,[k,getComputedStyle(probe).color])));
+let raf=0;const draw=()=>{raf||=requestAnimationFrame(()=>{raf=0;paint()})};
+const tiles=new Map;let tlast=0;
+function drawTiles(c){const S=1000*tr.k,z=Math.max(0,Math.min(19,Math.round(Math.log2(S/256)))),n=2**z,s=S/n;
+ const x0=Math.max(0,Math.floor(-tr.x/s)),x1=Math.min(n-1,Math.floor((W-tr.x)/s)),y0=Math.max(0,Math.floor(-tr.y/s)),y1=Math.min(n-1,Math.floor((H-tr.y)/s));
+ for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const key=z+'/'+x+'/'+y;let t=tiles.get(key);
+  if(!t){if(performance.now()-tlast<150){setTimeout(draw,170);continue}t=new Image;t.onload=draw;t.src='https://tile.openstreetmap.org/'+key+'.png';tiles.set(key,t);if(tiles.size>400)tiles.delete(tiles.keys().next().value)}
+  if(t.complete&&t.naturalWidth)c.drawImage(t,Math.floor(tr.x+x*s),Math.floor(tr.y+y*s),Math.ceil(s)+1,Math.ceil(s)+1);
+  else{for(let u=1;u<5&&z-u>=0;u++){const q=2**u,a=tiles.get(z-u+'/'+(x>>u)+'/'+(y>>u));if(a?.complete&&a.naturalWidth){const w=256/q;c.drawImage(a,(x%q)*w,(y%q)*w,w,w,tr.x+x*s,tr.y+y*s,s+1,s+1);break}}}}}
+const STREET=40;
+function paint(){const c=cv.getContext('2d'),r=Math.min(devicePixelRatio||1,2),C=colors(),k=tr.k;if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}
+ c.setTransform(r,0,0,r,0,0);c.fillStyle=C.sea;c.fillRect(0,0,W,H);
+ const street=k>=STREET;if(street&&k>2000){c.fillStyle=C.land;c.fillRect(0,0,W,H)}
+ if(M&&k<=2000){c.setTransform(r*k,0,0,r*k,r*tr.x,r*tr.y);c.lineJoin='round';c.fillStyle=C.land;c.fill(M.land);
+  c.fillStyle=C.visited;const vs=new Set(countries(items));for(const [id,p] of M.each)if(vs.has(id))c.fill(p);
+  if(M.lakes){c.fillStyle=C.sea;c.fill(M.lakes)}if(M.rivers){c.strokeStyle=C.river;c.lineWidth=(k>8?1.4:.6)/k;c.stroke(M.rivers)}
+  c.strokeStyle=C.border;c.lineWidth=1/k;c.stroke(M.borders)}
+ c.setTransform(r,0,0,r,0,0);if(street)drawTiles(c);
+ for(const e of shown()){const P=e.places.filter(has);if(P.length<2)continue;c.beginPath();P.forEach((p,i)=>c[i?'lineTo':'moveTo'](wx(p.lon)*k+tr.x,wy(p.lat)*k+tr.y));c.strokeStyle=C[e.type];c.lineWidth=sel==e.id?4:2;c.setLineDash(sel==e.id?[]:[6,5]);c.stroke()}c.setLineDash([]);
+ place();
+ const lim=k<4?0:k<14?1:k<34?2:3,used=[];c.font='500 13px Barlow,sans-serif';c.textBaseline='middle';c.lineWidth=3;c.strokeStyle=C.halo;c.fillStyle=C.label;
+ if(!street)for(const g of gaz){if(g.t>lim)continue;const x=wx(g.lon)*k+tr.x,y=wy(g.lat)*k+tr.y;if(x<0||y<0||x>W||y>H)continue;const w=c.measureText(g.name).width+12;if(used.some(u=>x<u[2]&&x+w>u[0]&&Math.abs(y-u[1])<17))continue;used.push([x,y,x+w]);
+  c.beginPath();c.arc(x,y,2.5,0,7);c.stroke();c.fill();const o=groups.some(p=>Math.hypot(p.x-x,p.y-y)<20)?20:7;c.strokeText(g.name,x+o,y);c.fillText(g.name,x+o,y)}}
+let groups=[];
+function place(){const pts=[];for(const e of shown())for(const p of e.places)if(has(p))pts.push({e,x:wx(p.lon)*tr.k+tr.x,y:wy(p.lat)*tr.k+tr.y});
+ groups=[];for(const p of pts){const g=groups.find(g=>Math.hypot(g.x-p.x,g.y-p.y)<28);g?g.p.push(p):groups.push({x:p.x,y:p.y,p:[p]})}
+ $('pins').innerHTML=groups.map((g,i)=>{if(g.x<-20||g.y<-20||g.x>W+20||g.y>H+20)return'';const es=new Set(g.p.map(p=>p.e)),e=g.p[0].e,s=[...es].some(e=>e.id==sel);
+  return `<button class="pin${es.size>1?' n':''}${s?' sel':''}" style="left:${g.x}px;top:${g.y}px;--c:var(--${e.type})" data-act="pin" data-id="${i}" title="${esc([...es].map(e=>e.title).slice(0,5).join(', '))}" aria-label="${esc(es.size>1?es.size+' esemény':e.title)}">${es.size>1?es.size:T[e.type].i}</button>`}).join('')}
+const pins=()=>draw();
+function go(t){moved=true;const s=d3r.select(cv);matchMedia('(prefers-reduced-motion:reduce)').matches?s.call(Z.transform,t):s.transition().duration(650).call(Z.transform,t)}
+function fitTo(ps,mx=60){if(!Z||!W)return;if(!ps.length)ps=[{lat:49,lon:14},{lat:45.5,lon:23.5}];const X=ps.map(p=>wx(p.lon)),Y=ps.map(p=>wy(p.lat)),a=Math.min(...X),b=Math.max(...X),c=Math.min(...Y),d=Math.max(...Y);
+ const k=Math.max(kmin(),Math.min(mx,(W-90)/Math.max(b-a,.01),(H-90)/Math.max(d-c,.01)));return d3r.zoomIdentity.translate(W/2-(a+b)/2*k,H/2-(c+d)/2*k).scale(k)}
+const kmin=()=>Math.max(W/1000,H/880);
+const allPts=()=>shown().flatMap(e=>e.places.filter(has));
+function autofit(){if(Z&&!moved){const t=fitTo(allPts());if(t)d3r.select(cv).call(Z.transform,t);moved=false}}
+const ccache=new Map;
+function countryOf(p){const key=p.lat.toFixed(3)+','+p.lon.toFixed(3);if(ccache.has(key))return ccache.get(key);let r=null;
+ for(const [dx,dy] of [[0,0],[.1,0],[-.1,0],[0,.1],[0,-.1],[.2,.2],[-.2,.2],[.2,-.2],[-.2,-.2]]){const pt=[p.lon+dx,p.lat+dy];r=feats.find(f=>{const [[x0,y0],[x1,y1]]=f.bb;return pt[1]>=y0&&pt[1]<=y1&&(x0>x1||pt[0]>=x0&&pt[0]<=x1)&&d3r.geoContains(f,pt)});if(r)break}
+ ccache.set(key,r?.id||null);return r?.id||null}
+const countries=l=>feats?[...new Set(l.filter(e=>!e.date||e.date<=today()).flatMap(e=>e.places.filter(has).map(countryOf)).filter(Boolean))]:[];
+const I3='HUNHU AUTAT SVKSK CZECZ POLPL DEUDE SVNSI HRVHR SRBRS BIHBA MNEME ALBAL MKDMK GRCGR BGRBG ROUROM UKRUA MDAMD TURTR ITAIT VATVA SMRSM MLTMT CHECH LIELI FRAFR MCOMC BELBE NLDNL LUXLU GBRGB IRLIE ESPES PRTPT ANDAD DNKDK SWESE NORNO FINFI ISLIS ESTEE LVALV LTULT BLRBY RUSRU CYPCY GEOGE ARMAM AZEAZ EGYEG TUNTN MARMA DZADZ ISRIL JORJO AREAE QATQA OMNOM SAUSA IRNIR INDIN LKALK MDVMV NPLNP CHNCN HKGHK JPNJP KORKR THATH VNMVN KHMKH LAOLA MYSMY SGPSG IDNID PHLPH AUSAU NZLNZ ZAFZA KENKE TZATZ NAMNA USAUS CANCA MEXMX CUBCU DOMDO BRABR ARGAR CHLCL PERPE COLCO CRICR PSEPS LBNLB KAZKZ UZBUZ'.split(' ').reduce((o,s)=>(o[s.slice(0,3)]=s.slice(3,5),o),{});
+const cname=id=>{try{return I3[id]?new Intl.DisplayNames(['hu'],{type:'region'}).of(I3[id]):id}catch{return id}};
+const load=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(Error(src));document.head.append(s)});
+async function initMap(){
+ const J='https://cdn.jsdelivr.net/npm/';
+ try{await load(J+'d3@7.9.0/dist/d3.min.js');d3r=window.d3;
+  Z=d3r.zoom().translateExtent([[0,60],[1000,940]]).filter(e=>!e.button).clickDistance(5).on('zoom',e=>{tr=e.transform;tlast=performance.now();if(e.sourceEvent){moved=true;$('group').hidden=true}draw()});
+  size();d3r.select(cv).call(Z).on('dblclick.zoom',null).on('click',e=>{$('group').hidden=true;if(picking==null)return;const [x,y]=d3r.pointer(e,cv),lon=((x-tr.x)/tr.k-500)/R*180/Math.PI,lat=(Math.atan(Math.exp((500-(y-tr.y)/tr.k)/R))-Math.PI/4)*360/Math.PI;endPick({lat:+lat.toFixed(5),lon:+lon.toFixed(5)})});autofit();
+  await Promise.all([load(J+'topojson-client@3.1.0/dist/topojson-client.min.js'),load(J+'plotly.js@1.58.5/dist/plotly-geo-assets.js')]);
+  const w=window.PlotlyGeoAssets.topojson.world_50m,o=w.objects,tj=window.topojson,gp=d3r.geoPath(d3r.geoMercator().scale(R).translate([500,500]));
+  const P=g=>{const p=new Path2D;gp.context(p)(g);return p},ob=n=>o[n]&&P(tj.feature(w,o[n]));
+  const fs=tj.feature(w,o.countries).features;
+  M={land:o.land?ob('land'):P({type:'FeatureCollection',features:fs}),each:fs.map(f=>[f.id,P(f)]),borders:P(tj.mesh(w,o.countries)),lakes:ob('lakes'),rivers:ob('rivers')};
+  for(const f of fs)f.bb=d3r.geoBounds(f);feats=fs;$('mapmsg').hidden=true;render()
+ }catch(e){console.warn(e);$('mapmsg').textContent=Z?'Az országhatárok nem töltődtek be, a helyek így is láthatók.':'A térkép most nem tölthető be. Az idővonal használható.'}}
+function size(){const w=box.clientWidth,h=box.clientHeight;if(w==W&&h==H)return;W=w;H=h;if(Z){Z.scaleExtent([kmin(),60000]);if(!moved)autofit()}draw()}
+const ro=new ResizeObserver(size);ro.observe(box);
+const repal=()=>{pal=null;draw()};const mo=new MutationObserver(repal);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',repal);
+function select(id,scroll){sel=id;render();const e=items.find(x=>x.id==id);if(!e)return;const ps=e.places.filter(has);if(ps.length&&Z){const t=fitTo(ps,Math.max(26,Math.min(tr.k,60)));go(t)}if(scroll)$('ev-'+id)?.scrollIntoView({block:innerWidth>=1000?'center':'start'})}
+
+/* szerkesztő */
+let ed=null;
+function readEd(){if(!ed)return;const f=$('edf');for(const k of['title','date','end','detail','who','note'])ed[k]=$('e-'+k).value.trim();ed.type=f.querySelector('[data-t][aria-pressed=true]')?.dataset.t||ed.type;
+ f.querySelectorAll('.pl input').forEach((x,i)=>{const n=x.value.trim(),p=ed.places[i];if(p.name!=n){const g=geo(n);ed.places[i]=g||!p.pick?{name:n,...g}:{...p,name:n}}});
+ ed.links=[...f.querySelectorAll('.lk')].map(r=>({url:r.children[0].value.trim(),title:r.children[1].value.trim()}))}
+function drawEd(){const e=ed;$('edf').innerHTML=`<h2 id="edt">${e.id?'Esemény szerkesztése':'Új esemény'}</h2>
+<div class="seg" role="group" aria-label="Típus">${TK.map(t=>`<button type="button" class="chip" style="--c:var(--${t})" data-t="${t}" aria-pressed="${e.type==t}">${T[t].i}${T[t].n}</button>`).join('')}</div>
+<label class="f">Cím<input id="e-title" value="${esc(e.title)}" placeholder="${{utazas:'Hétvége Prágában',sport:'Magyarország – Portugália',tura:'Rysy csúcstúra',koncert:'Az előadó neve',egyeb:''}[e.type]}"></label>
+<div class="g2"><label class="f">Mikor<input id="e-date" value="${esc(e.date)}" placeholder="2024-07-15" autocomplete="off"><small>Elég az év vagy az év és hónap is: 2009, 2009-08</small></label><label class="f">Meddig<input id="e-end" value="${esc(e.end)}" placeholder="Többnapos eseménynél" autocomplete="off"></label></div>
+<div class="f">Hely<div>${e.places.map((p,i)=>`<div class="pl"><input class="wide" id="e-p${i}" list="towns" value="${esc(p.name)}" aria-label="${i+1}. hely" placeholder="Település, csúcs, helyszín"><button type="button" class="b" data-pick="${i}">Kijelölés</button><button type="button" class="b" data-rmp="${i}" aria-label="Hely törlése">×</button><small class="${has(p)?'ok':''}">${pst(p)}</small></div>`).join('')}<button type="button" class="b" data-addp>${e.places.length?'További megálló':'Hely megadása'}</button></div></div>
+<div class="g2"><label class="f"><span id="e-dl">${T[e.type].d}</span><input id="e-detail" value="${esc(e.detail)}"></label><label class="f">Kivel voltam<input id="e-who" value="${esc(e.who)}"></label></div>
+<div class="f">Linkek<div>${e.links.map((l,i)=>`<div class="lk"><input id="e-u${i}" type="url" value="${esc(l.url)}" placeholder="https://" aria-label="Link címe"><input id="e-n${i}" value="${esc(l.title)}" placeholder="Felirat" aria-label="Link felirata"><button type="button" class="b" data-rml="${i}" aria-label="Link törlése">×</button></div>`).join('')}<button type="button" class="b" data-addl>Link hozzáadása</button></div></div>
+<label class="f">Jegyzet<textarea id="e-note" rows="4">${esc(e.note)}</textarea></label><p class="err" id="e-err" role="alert" hidden></p>
+<div class="foot"><button type="button" class="b" data-x>Mégse</button><button class="b p" type="submit" id="e-save">Mentés</button></div>`}
+const pst=p=>has(p)?(p.approx?'A térképen, keresővel talált hely. A Kijelölés gombbal pontosíthatod.':'Megvan a térképen'):p.name?'Ezt a helyet nem ismerem, jelöld ki a térképen':'';
+function openEd(e){ed=structuredClone(e||{title:'',type:'utazas',date:'',end:'',places:[{name:''}],detail:'',who:'',note:'',links:[]});drawEd();$('ed').showModal();if(!e)$('e-title').focus()}
+$('edf').addEventListener('click',v=>{const b=v.target.closest('button');if(!b)return;const D=b.dataset;
+ if('x'in D){ed=null;$('ed').close();return}
+ if(D.t){readEd();ed.type=D.t;drawEd();$('edf').querySelector(`[data-t=${D.t}]`).focus()}
+ if('addp'in D){readEd();ed.places.push({name:''});drawEd();$('e-p'+(ed.places.length-1)).focus()}
+ if(D.rmp){readEd();ed.places.splice(+D.rmp,1);drawEd()}
+ if('addl'in D){readEd();ed.links.push({url:'',title:''});drawEd();$('e-u'+(ed.links.length-1)).focus()}
+ if(D.rml){readEd();ed.links.splice(+D.rml,1);drawEd()}
+ if(D.pick){if(!Z){toast('A térkép még nem töltődött be.');return}readEd();picking=+D.pick;$('ed').close();box.classList.add('pick');$('pickbar').hidden=false;box.scrollIntoView();const p=ed.places[picking];if(has(p))go(fitTo([p],3000))}});
+$('edf').addEventListener('change',v=>{const r=v.target.closest('.pl');if(r){readEd();const i=[...$('edf').querySelectorAll('.pl')].indexOf(r),s=r.querySelector('small');s.textContent=pst(ed.places[i]);s.className=has(ed.places[i])?'ok':''}});
+$('ed').addEventListener('cancel',()=>ed=null);
+function endPick(p){box.classList.remove('pick');$('pickbar').hidden=true;const i=picking;picking=null;if(p)ed.places[i]={name:ed.places[i].name||p.lat.toFixed(3)+', '+p.lon.toFixed(3),...p,pick:true};drawEd();$('ed').showModal()}
+$('edf').addEventListener('submit',async v=>{v.preventDefault();readEd();const bad=m=>{$('e-err').textContent=m;$('e-err').hidden=false;$('e-err').scrollIntoView({block:'nearest'})};
+ const e=structuredClone(ed);if(!e.title)return bad('Adj címet az eseménynek.');
+ const d=parseDate(e.date);if(!d?.date||/^\d{4}\D+\d/.test(e.date)&&d.date.length==4&&!d.end)return bad('Írd be a dátumot így: 2024-07-15, 2024-07 vagy 2024.');e.date=d.date;
+ if(e.end){const x=parseDate(e.end);if(!x?.date)return bad('A befejezés dátuma nem értelmezhető.');e.end=x.date;if(e.end<e.date)return bad('A befejezés korábbi, mint a kezdés.')}else e.end=d.end;
+ e.links=e.links.filter(l=>l.url).map(l=>({...l,url:/^https?:\/\//i.test(l.url)?l.url:'https://'+l.url}));e.places=e.places.filter(p=>p.name);
+ for(const l of e.links)try{new URL(l.url)}catch{return bad('Ez nem érvényes link: '+l.url)}
+ const id=e.id||newId();$('e-save').disabled=true;try{await save([clean(id,e)]);ed=null;$('ed').close();off.delete(e.type);if(!match(clean(id,e))){q='';$('q').value=''}setTimeout(()=>items.some(x=>x.id==id)&&select(id,true),60)}catch(x){bad(errText(x));$('e-save').disabled=false}});
+
+/* import / export */
+const ROLES=[['title','Cím',/^(cim|nev|esemeny|megnevezes|program|title|event|name|meccs|koncert|eloado|tura|ut|utazas)\b/],['type','Típus',/^(tipus|kategoria|fajta|jelleg|type|category)/],['date','Dátum',/^(datum|mikor|kezd|indulas|ev\b|idopont|ido|date|start|tol\b|year|mettol)/],['end','Vége',/^(vege|meddig|befejez|erkezes|hazaerk|end|ig\b|zaras)/],['place','Hely',/^(hely|varos|telepules|uticel|cel\b|hova|hol|place|location|city|orszag|allomas|megallo)/],['coords','Koordináták',/^(koordinat|gps|coord)/],['lat','Szélesség',/^(szelesseg|lat)/],['lon','Hosszúság',/^(hosszusag|lon|lng)/],['detail','Eredmény, részlet',/^(eredmeny|reszlet|tav\b|km\b|fellep|result|detail)/],['who','Kivel',/^(kivel|resztvev|tarsasag|with|who)/],['note','Jegyzet',/^(jegyzet|megjegyzes|leiras|note|comment|description)/],['link','Link',/^(link|url|web|hivatkozas)/]];
+const typeOf=s=>{s=norm(s);return !s?null:/koncert|fesztival|zene|concert/.test(s)?'koncert':/tura|kirandul|hegy|hik/.test(s)?'tura':/sport|meccs|merkozes|verseny|futas|foci|kezi|forma|bringa|maraton|match/.test(s)?'sport':/ut\b|utaz|nyaral|varosnez|travel|trip/.test(s)?'utazas':'egyeb'};
+let im=null;
+const lib=()=>window.XLSX?Promise.resolve():load('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+function sheetRows(ws){const X=XLSX.utils;if(!ws?.['!ref'])return[];const r=X.decode_range(ws['!ref']),out=[];for(let i=r.s.r;i<=Math.min(r.e.r,r.s.r+20000);i++){const row=[];for(let j=r.s.c;j<=Math.min(r.e.c,r.s.c+60);j++){const c=ws[X.encode_cell({r:i,c:j})];row.push(c&&c.t!='e'?{v:c.v,w:String(c.w??c.v??'').trim(),l:c.l?.Target}:{v:'',w:''})}if(row.some(c=>c.w!==''))out.push(row)}return out}
+function pickSheet(name){im.sheet=name;im.rows=sheetRows(im.wb.Sheets[name]);const roleOf=c=>ROLES.find(r=>r[2].test(norm(c.w)))?.[0];
+ let h=im.rows.slice(0,10).map((r,i)=>[new Set(r.map(roleOf).filter(Boolean)).size,-i]).sort((a,b)=>b[0]-a[0]||b[1]-a[1])[0];im.head=h&&h[0]>=1?-h[1]:-1;
+ const hd=im.head>=0?im.rows[im.head]:[];im.cols=(hd.length?hd:im.rows[0]||[]).map((c,i)=>hd.length?c.w||(i+1)+'. oszlop':(i+1)+'. oszlop');
+ im.map={};for(const [k,,re] of ROLES){const i=hd.findIndex((c,j)=>re.test(norm(c.w))&&!Object.values(im.map).includes(j));if(i>=0)im.map[k]=i}}
+function build(){const m=im.map,seen=new Set(items.map(key));im.out=[];im.dup=0;im.bad=0;
+ for(const r of im.rows.slice(im.head+1)){const c=k=>m[k]==null?{v:'',w:''}:r[m[k]]||{v:'',w:''},s=k=>c(k).w;
+  const pl=s('place').split(/\s*(?:;|→|->|\n)\s*/).filter(Boolean),title=s('title')||pl.join(', ');if(!title){im.bad++;continue}
+  const dv=c('date'),d=parseDate(typeof dv.v=='number'?dv.v:dv.w),ev=c('end'),en=parseDate(typeof ev.v=='number'?ev.v:ev.w);
+  const num=k=>{const x=parseFloat(s(k).replace(',','.'));return s(k)&&Number.isFinite(x)?x:null},co=s('coords').split(/[;\n]/).map(x=>{const n=x.match(/-?\d+(?:\.\d+)?/g);return n?.length==2?{lat:+n[0],lon:+n[1]}:null});
+  const places=pl.map((n,i)=>({name:n,...(co[i]||(i==0&&num('lat')!=null&&num('lon')!=null?{lat:num('lat'),lon:num('lon')}:geo(n)))}));
+  const links=[...new Set([...r.map(x=>x.l),...(s('link').match(/(?:https?:\/\/|www\.)[^\s,;]+/gi)||[])].filter(u=>u&&/^(https?:|www\.)/i.test(u)).map(u=>/^www/i.test(u)?'https://'+u:u))].map(url=>({title:'',url}));
+  const e=clean(newId(),{title,type:typeOf(s('type'))||im.def,date:d?.date||'',end:en?.date&&en.date>(d?.date||'')?en.date:d?.end||'',places,detail:s('detail'),who:s('who'),note:s('note'),links});
+  if(seen.has(key(e))){im.dup++;continue}seen.add(key(e));im.out.push(e)}}
+const key=e=>norm(e.title)+'|'+e.date+'|'+norm(e.places[0]?.name);
+function drawIm(){const f=$('imf');if(!im){f.innerHTML=`<h2 id="imt">Import Excelből</h2><p style="margin:0">Válaszd ki a táblázatot (.xlsx, .xls vagy .csv). Soronként egy esemény legyen; több megállót egy cellában pontosvesszővel válassz el.</p><label class="f">Fájl<input type="file" id="i-file" accept=".xlsx,.xls,.csv,.ods"></label><p class="err" id="i-err" role="alert" hidden></p><div class="foot">${dl?'<button type="button" class="b" data-tpl>Üres sablon letöltése</button>':''}<button type="button" class="b" data-x>Mégse</button></div>`;return}
+ build();const o=im.out,nd=o.filter(e=>!e.date).length,np=new Set(o.flatMap(e=>e.places).filter(p=>!has(p)).map(p=>p.name)).size;
+ f.innerHTML=`<h2 id="imt">Import: ${esc(im.file)}</h2>
+<div class="g2">${im.wb.SheetNames.length>1?`<label class="f">Munkalap<select id="i-sheet">${im.wb.SheetNames.map(n=>`<option ${n==im.sheet?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}<label class="f">Típus, ha nincs megadva<select id="i-def">${TK.map(t=>`<option value="${t}" ${t==im.def?'selected':''}>${T[t].n}</option>`).join('')}</select></label></div>
+<div><b>Melyik oszlop mit tartalmaz?</b><div class="g2" style="margin-top:8px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${ROLES.map(([k,n])=>`<label class="f">${n}<select id="i-${k}" data-role="${k}"><option value="">nincs</option>${im.cols.map((c,i)=>`<option value="${i}" ${im.map[k]===i?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`).join('')}</div></div>
+<p style="margin:0"><b>${o.length} új esemény.</b>${im.dup?` ${im.dup} már szerepel, ezeket kihagyom.`:''}${nd?` ${nd} sorban nincs értelmezhető dátum, ezek a lista végére kerülnek.`:''}${np?` ${np} hely nincs a beépített listában, ezeket import után lehet a térképre tenni.`:''}</p>
+${o.length?`<div class="scroll"><table><thead><tr><th>Dátum</th><th>Cím</th><th>Típus</th><th>Hely</th></tr></thead><tbody>${o.slice(0,8).map(e=>`<tr><td style="white-space:nowrap">${esc(e.date||'–')}${e.end?'<br>– '+esc(e.end):''}</td><td>${esc(e.title)}</td><td>${T[e.type].n}</td><td>${e.places.map(p=>esc(p.name)+(has(p)?'':' (?)')).join(' → ')}</td></tr>`).join('')}</tbody></table>${o.length>8?`<p class="hint">és még ${o.length-8} sor</p>`:''}</div>`:''}
+<p class="err" id="i-err" role="alert" hidden></p><div class="foot"><button type="button" class="b" data-x>Mégse</button><button type="button" class="b" data-back>Másik fájl</button><button class="b p" id="i-go" type="submit" ${o.length?'':'disabled'}>${o.length} esemény importálása</button></div>`}
+$('imf').addEventListener('change',async v=>{const t=v.target,er=m=>{$('i-err').textContent=m;$('i-err').hidden=false};
+ if(t.id=='i-file'&&t.files[0]){const f=t.files[0];try{await lib();const csv=/\.csv$/i.test(f.name),b=await f.arrayBuffer();let wb;
+   if(csv){let s=new TextDecoder('utf-8').decode(b);if(s.includes('\ufffd'))s=new TextDecoder('windows-1250').decode(b);wb=XLSX.read(s,{type:'string',raw:true})}else wb=XLSX.read(new Uint8Array(b),{type:'array'});
+   im={wb,file:f.name,def:'utazas'};pickSheet(wb.SheetNames.find(n=>wb.Sheets[n]['!ref'])||wb.SheetNames[0]);drawIm()}catch(x){console.warn(x);im=null;er('Ezt a fájlt nem tudtam megnyitni. Mentsd el .xlsx formátumban, és próbáld újra.')}return}
+ if(t.id=='i-sheet')pickSheet(t.value);else if(t.id=='i-def')im.def=t.value;else if(t.dataset.role){t.value===''?delete im.map[t.dataset.role]:im.map[t.dataset.role]=+t.value}else return;const id=t.id;drawIm();$(id)?.focus()});
+$('imf').addEventListener('click',v=>{const D=v.target.closest('button')?.dataset;if(!D)return;if('x'in D){$('im').close();im=null}if('back'in D){im=null;drawIm()}if('tpl'in D)xl('esemenyek-sablon.xlsx',[{title:'Hétvége Prágában',type:'utazas',date:'2015-10-23',end:'2015-10-25',places:[{name:'Prága'}],detail:'',who:'',note:'Példasor, törölhető',links:[]},{title:'Magyarország – Portugália',type:'sport',date:'2016-06-22',end:'',places:[{name:'Lyon'}],detail:'3:3',who:'',note:'Példasor, törölhető',links:[{url:'https://en.wikipedia.org/wiki/UEFA_Euro_2016_Group_F'}]}])});
+$('imf').addEventListener('submit',async v=>{v.preventDefault();if(!im)return;const o=im.out,b=$('i-go');b.disabled=true;try{await save(o,n=>b.textContent=`${n} / ${o.length} mentve`);$('im').close();im=null;moved=false;autofit();toast(o.length+' esemény importálva')}catch(x){$('i-err').textContent=errText(x)+' Ami már bekerült, azt újrapróbáláskor kihagyom.';$('i-err').hidden=false;b.disabled=false;b.textContent='Újrapróbálás';setTimeout(()=>im&&build(),500)}});
+async function xl(name,list){try{await lib();const rows=[['Cím','Típus','Dátum','Vége','Hely','Koordináták','Eredmény, részlet','Kivel','Jegyzet','Link'],...list.map(e=>[e.title,T[e.type].n,e.date,e.end,e.places.map(p=>p.name).join('; '),e.places.some(has)?e.places.map(p=>has(p)?p.lat+' '+p.lon:'').join('; '):'',e.detail,e.who,e.note,e.links.map(l=>l.url).join('\n')])];
+ const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[30,10,12,12,28,20,22,20,34,44].map(wch=>({wch}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Események');await dl.save({filename:name,data:new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})])})}catch(e){if(e?.code!='declined')toast('A letöltés most nem sikerült.')}}
+
+/* helykeresés: a szerver az OpenStreetMapből kérdezi le, másodpercenként egyet */
+async function geocode(){const all=missing();if(!all.length||geoOff.busy)return;geoOff.busy=true;render();let n=0;
+ try{for(const name of all){toast('Helyek keresése: '+(all.indexOf(name)+1)+' / '+all.length);const {hit}=await db.geocode(name);if(!hit){geoOff[norm(name)]=true;continue}n++;
+   await save(items.filter(e=>e.places.some(p=>!has(p)&&p.name==name)).map(e=>({...e,places:e.places.map(p=>!has(p)&&p.name==name?{...p,...hit,approx:true}:p)})))}
+  moved=false;autofit();toast(n+' hely került a térképre'+(n<all.length?`, ${all.length-n} helyet nem találtam. Ezeket szerkesztésnél jelölheted ki.`:'. Szerkesztésnél pontosíthatod őket.'))
+ }catch{toast('A helykeresés most nem elérhető. '+n+' hely már a térképre került, a többit később újra megpróbálhatod.')}finally{geoOff.busy=false;render()}}
+
+/* események */
+document.addEventListener('click',async v=>{const b=v.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
+ if(a=='new')openEd();if(a=='edit')openEd(items.find(e=>e.id==id));if(a=='del')del(id);
+ if(a=='import'){if(demo)endDemo();im=null;drawIm();$('im').showModal()}
+ if(a=='export')xl('merre-jartam-'+today()+'.xlsx',[...items].sort((x,y)=>x.date<y.date?-1:1));
+ if(a=='sel'){if(sel==id){sel=null;render()}else select(id);$('ev-'+id)?.querySelector('.hd').focus({preventScroll:true})}
+ if(a=='type'){const on=TK.filter(t=>items.some(e=>e.type==t));off.has(id)?off.delete(id):off.size||on.length<2?off.add(id):on.forEach(t=>t!=id&&off.add(t));if(on.every(t=>off.has(t)))off.clear();store.set('mj-off',[...off]);render();$('chip-'+id)?.focus()}
+ if(a=='order'){asc=!asc;store.set('mj-asc',asc);render()}
+ if(a=='year')$('y-'+id)?.scrollIntoView();
+ if(a=='demo'){demo=true;items=structuredClone(DEMO);sel=null;moved=false;render();autofit()}if(a=='demooff')endDemo();
+ if(Z&&a=='zin')d3r.select(cv).transition().duration(250).call(Z.scaleBy,1.8);if(Z&&a=='zout')d3r.select(cv).transition().duration(250).call(Z.scaleBy,1/1.8);if(Z&&a=='fit')go(fitTo(allPts()));
+ if(a=='pickoff')endPick();
+ if(a=='pin'){const g=groups[+id],es=[...new Set(g.p.map(p=>p.e))];if(es.length==1)return select(es[0].id,true);
+  const X=g.p.map(p=>p.x),Y=g.p.map(p=>p.y),sp=Math.max(Math.max(...X)-Math.min(...X),Math.max(...Y)-Math.min(...Y));
+  if(sp>1&&tr.k<30000){const u=p=>({lat:(Math.atan(Math.exp((500-(p.y-tr.y)/tr.k)/R))-Math.PI/4)*360/Math.PI,lon:((p.x-tr.x)/tr.k-500)/R*180/Math.PI});return go(fitTo(g.p.map(u),30000))}
+  $('group').innerHTML=es.map(e=>`<button data-act="gsel" data-id="${esc(e.id)}"><b>${esc(e.title)}</b><br><span class="hint">${esc(e.date.slice(0,4)+' '+fmt(e))}</span></button>`).join('');$('group').hidden=false}
+ if(a=='gsel'){$('group').hidden=true;select(id,true)}
+ if(a=='geocode')geocode();});
+let qt;$('q').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(()=>{q=norm($('q').value);render()},150)});
+let live=[];function endDemo(){demo=false;items=live;sel=null;moved=false;render();autofit()}
+
+/* indulás */
+render();initMap();
+const warn=m=>{$('warn').textContent=m;$('warn').hidden=!m};
+const slow=setTimeout(()=>warn('Az események betöltése a szokásosnál tovább tart.'),10000);
+db.listen(all=>{clearTimeout(slow);warn('');live=Object.entries(all).map(([id,d])=>clean(id,d));ready=true;if(!demo){const first=!items.length;items=live;render();if(first)autofit()}},()=>{clearTimeout(slow);warn('A szerver most nem érhető el. Frissítsd az oldalt egy kicsit később.')});
+}</script></body></html>
