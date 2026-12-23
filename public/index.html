@@ -566,14 +566,14 @@ Machu Picchu|-13.163|-72.545|3`;
 const api=async(u,o)=>{let r;try{r=await fetch(u,o)}catch{throw{code:'unavailable'}}if(r.status==401){location.reload();throw{code:'login'}}if(!r.ok)throw{code:'server',status:r.status};return r.json()};
 // Helykereső: a böngésző kérdez (a szerver megosztott címét az ingyenes keresők gyakran korlátozzák).
 // Sorrend: Nominatim, Photon, végül a saját szerver.
-const uq=l=>[...new Set(l.filter(Boolean))],hitOf=(name,city,rest,lat,lon)=>({name:uq([name||rest[0],city]).join(', '),label:uq(rest).join(', '),lat:+(+lat).toFixed(6),lon:+(+lon).toFixed(6)});
+const uq=l=>[...new Set(l.filter(Boolean))],hitOf=(name,city,rest,lat,lon,cc)=>({cc:String(cc||'').toUpperCase(),name:uq([name||rest[0],city]).join(', '),label:uq(rest).join(', '),lat:+(+lat).toFixed(6),lon:+(+lon).toFixed(6)});
 const ext=async u=>{const c=new AbortController,t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw Error(new URL(u).host+' '+r.status);return await r.json()}finally{clearTimeout(t)}};
 let nomNext=0,nomOff=0;const placeCache=new Map;
 const engines=[
  async q=>{if(Date.now()<nomOff)throw Error('szünet');const w=nomNext-Date.now();nomNext=Math.max(Date.now(),nomNext)+1100;if(w>0)await new Promise(r=>setTimeout(r,w));
-  try{return(await ext('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q,format:'jsonv2',limit:6,addressdetails:1,'accept-language':'hu'}))).map(x=>{const a=x.address||{};return hitOf(x.name,a.city||a.town||a.village||a.municipality,String(x.display_name).split(', ').slice(0,7),x.lat,x.lon)})}
+  try{return(await ext('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q,format:'jsonv2',limit:6,addressdetails:1,'accept-language':'hu'}))).map(x=>{const a=x.address||{};return hitOf(x.name,a.city||a.town||a.village||a.municipality,String(x.display_name).split(', ').slice(0,7),x.lat,x.lon,a.country_code)})}
   catch(e){nomOff=Date.now()+6e4;throw e}},
- async q=>(await ext('https://photon.komoot.io/api/?'+new URLSearchParams({q,limit:6}))).features.map(({properties:a,geometry:g})=>hitOf(a.name,a.city,[a.name,[a.street,a.housenumber].filter(Boolean).join(' '),a.city,a.country],g.coordinates[1],g.coordinates[0])),
+ async q=>(await ext('https://photon.komoot.io/api/?'+new URLSearchParams({q,limit:6}))).features.map(({properties:a,geometry:g})=>hitOf(a.name,a.city,[a.name,[a.street,a.housenumber].filter(Boolean).join(' '),a.city,a.country],g.coordinates[1],g.coordinates[0],a.countrycode)),
  async q=>(await api('/api/search?q='+encodeURIComponent(q))).hits];
 async function searchPlace(q){const k=q.trim().toLowerCase();if(placeCache.has(k))return{hits:placeCache.get(k)};let ok=false;
  for(const f of engines)try{const h=(await f(q)).filter((x,i,l)=>Number.isFinite(x.lat)&&Number.isFinite(x.lon)&&l.findIndex(o=>o.name==x.name&&Math.abs(o.lat-x.lat)<.003&&Math.abs(o.lon-x.lon)<.003)==i);ok=true;if(h.length){placeCache.set(k,h);return{hits:h}}}catch(e){console.warn('Helykereső:',e?.message||e?.code||e)}
@@ -674,7 +674,7 @@ const cat=d=>{const l=parts(String(d.tags||''));if(ty(d.type)!='utazas')return{t
  const k=[...(Array.isArray(d.trips)?d.trips:[]),...(d.trip=='munka'?[work(d.date)]:d.trip?[d.trip]:[]),...l.map(x=>catTag(x,d.date))].filter(x=>TR[x]);
  return{trips:Object.keys(TR).filter(x=>k.includes(x)),tags:l.filter(x=>!catTag(x,d.date)).join(', ')}};
 const clean=(id,d)=>({id,title:String(d.title||'Névtelen'),type:ty(d.type),date:String(d.date||''),end:String(d.end||''),detail:String(d.detail||''),teams:String(d.teams||''),...cat(d),peaks:String(d.peaks||''),km:numS(d.km),up:numS(d.up),hrs:numS(d.hrs),priv:String(d.priv||''),hasPriv:!!(d.hasPriv||d.priv),sport:ty(d.type)=='sport'&&SP[d.sport]?d.sport:'',note:String(d.note||''),who:String(d.who||''),
- places:(Array.isArray(d.places)?d.places:[]).map(p=>locate({name:String(p?.name||''),...(has(p)?{lat:p.lat,lon:p.lon}:{}),...(p?.approx?{approx:true}:{})})),
+ places:(Array.isArray(d.places)?d.places:[]).map(p=>locate({name:String(p?.name||''),...(has(p)?{lat:p.lat,lon:p.lon}:{}),...(p?.approx?{approx:true}:{}),...(/^[A-Z]{2}$/.test(p?.cc)?{cc:p.cc}:{})})),
  links:(Array.isArray(d.links)?d.links:[]).filter(l=>/^https?:\/\//i.test(l?.url)).map(l=>({title:String(l.title||''),url:String(l.url)}))});
 const body=({id,...r})=>r;
 const newId=()=>'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -805,14 +805,17 @@ const kmin=()=>Math.max(W/1000,H/880);
 const allPts=()=>shown().flatMap(e=>e.places.filter(has));
 function autofit(){if(Z&&!moved){const t=fitTo(allPts());if(t)d3r.select(cv).call(Z.transform,t);moved=false}}
 const ccache=new Map;
+const ringsOf=g=>!g?[]:g.type=='Polygon'?[g.coordinates]:g.type=='MultiPolygon'?g.coordinates:g.type=='GeometryCollection'?g.geometries.flatMap(ringsOf):[];
+const inRing=(x,y,R)=>{let c=false;for(let i=0,j=R.length-1;i<R.length;j=i++){const [a,b]=R[i],[d,e]=R[j];if((b>y)!=(e>y)&&x<(d-a)*(y-b)/(e-b)+a)c=!c}return c};
 function countryOf(p){const key=p.lat.toFixed(3)+','+p.lon.toFixed(3);if(ccache.has(key))return ccache.get(key);let r=null;
- for(const [dx,dy] of [[0,0],[.1,0],[-.1,0],[0,.1],[0,-.1],[.2,.2],[-.2,.2],[.2,-.2],[-.2,-.2]]){const pt=[p.lon+dx,p.lat+dy];r=feats.find(f=>{const [[x0,y0],[x1,y1]]=f.bb;return pt[1]>=y0&&pt[1]<=y1&&(x0>x1||pt[0]>=x0&&pt[0]<=x1)&&d3r.geoContains(f,pt)});if(r)break}
+ for(const [dx,dy] of [[0,0],[.1,0],[-.1,0],[0,.1],[0,-.1],[.2,.2],[-.2,.2],[.2,-.2],[-.2,-.2]]){const x=p.lon+dx,y=p.lat+dy;r=feats.find(f=>{const [x0,y0,x1,y1]=f.bb;return x>=x0&&x<=x1&&y>=y0&&y<=y1&&f.polys.some(P=>inRing(x,y,P[0])&&!P.slice(1).some(h=>inRing(x,y,h)))});if(r)break}
  ccache.set(key,r?.id||null);return r?.id||null}
 // ország: előbb a hely nevéből („Murau, Ausztria”), ha ott nincs, a térképi pontból
 let cnames=null;
+const nearC=p=>{let b=.15,c='';for(const g of gaz)if(g.c){const d=Math.hypot(g.lat-p.lat,(g.lon-p.lon)*Math.cos(p.lat*Math.PI/180));if(d<b){b=d;c=g.c}}return c};
 const cOf=p=>{if(!cnames){cnames=new Map(Object.keys(I3).map(id=>[norm(cname(id)),id]));for(const [n,id] of Object.entries({anglia:'GBR',skocia:'GBR',wales:'GBR','nagy britannia':'GBR',usa:'USA','amerikai egyesult allamok':'USA',macedonia:'MKD','eszak macedonia':'MKD',csehorszag:'CZE',hollandia:'NLD',vatikan:'VAT'}))cnames.set(n,id)}
- return cnames.get(norm(p.name.split(',').pop()))||(has(p)?gaz.find(g=>g.c&&Math.abs(g.lat-p.lat)<.02&&Math.abs(g.lon-p.lon)<.02)?.c||(feats?countryOf(p):null):null)};
-const landsOf=e=>{const l=[...new Set(e.places.map(cOf).filter(Boolean))];return l.length?l:[...new Set(e.title.split(/[,;]/).map(x=>cOf({name:x})).filter(Boolean))].filter(()=>e.type=='utazas'||e.type=='tura')};
+ return cnames.get(norm(p.name.split(',').pop()))||(p.cc&&Object.keys(I3).find(k=>I3[k]==p.cc))||(has(p)?nearC(p)||(feats?countryOf(p):null):null)};
+const landsOf=e=>{const l=[...new Set(e.places.map(cOf).filter(Boolean))];return l.length?l:[...new Set(e.title.split(/[,;]/).map(x=>cOf({name:x,...geo(x)})).filter(Boolean))].filter(()=>e.type=='utazas'||e.type=='tura')};
 const countries=l=>[...new Set(l.filter(e=>!e.date||e.date<=today()).flatMap(landsOf))];
 // meccsnél, koncertnél csak a külföldi zászló látszik, hogy a hazai lista ne teljen meg vele
 const flags=e=>landsOf(e).filter(id=>I3[id]&&(id!='HUN'||e.type=='utazas'||e.type=='tura')).map(id=>`<img class="fl" src="https://cdn.jsdelivr.net/npm/flag-icons@7.2.3/flags/4x3/${I3[id].toLowerCase()}.svg" alt="${esc(cname(id))}" title="${esc(cname(id))}" width="24" height="18" loading="lazy">`).join('');
@@ -825,11 +828,11 @@ async function initMap(){
   Z=d3r.zoom().translateExtent([[0,60],[1000,940]]).filter(e=>!e.button).clickDistance(5).on('zoom',e=>{tr=e.transform;tlast=performance.now();if(e.sourceEvent){moved=true;$('group').hidden=true}draw()});
   size();d3r.select(cv).call(Z).on('dblclick.zoom',null).on('click',e=>{$('group').hidden=true;if(picking==null)return;const [x,y]=d3r.pointer(e,cv),lon=((x-tr.x)/tr.k-500)/R*180/Math.PI,lat=(Math.atan(Math.exp((500-(y-tr.y)/tr.k)/R))-Math.PI/4)*360/Math.PI;endPick({lat:+lat.toFixed(5),lon:+lon.toFixed(5)})});autofit();
   await Promise.all([load(J+'topojson-client@3.1.0/dist/topojson-client.min.js'),load(J+'plotly.js@1.58.5/dist/plotly-geo-assets.js')]);
-  const w=window.PlotlyGeoAssets.topojson.world_50m,o=w.objects,tj=window.topojson,gp=d3r.geoPath(d3r.geoMercator().scale(R).translate([500,500]));
-  const P=g=>{const p=new Path2D;gp.context(p)(g);return p},ob=n=>o[n]&&P(tj.feature(w,o[n]));
+  const w=window.PlotlyGeoAssets.topojson.world_50m,o=w.objects,tj=window.topojson;
+  const P=g=>{const p=new Path2D,line=(L,cl)=>{let q=null;for(const c of L){const jump=q&&Math.abs(c[0]-q[0])>180;p[q&&!jump?'lineTo':'moveTo'](wx(c[0]),wy(c[1]));q=c}if(cl)p.closePath()},walk=g=>{if(!g)return;if(g.type=='FeatureCollection')g.features.forEach(f=>walk(f.geometry));else if(g.type=='Feature')walk(g.geometry);else if(g.type=='GeometryCollection')g.geometries.forEach(walk);else if(g.type=='LineString')line(g.coordinates);else if(g.type=='MultiLineString')g.coordinates.forEach(l=>line(l));else ringsOf(g).forEach(P=>P.forEach(l=>line(l,true)))};walk(g);return p},ob=n=>o[n]&&P(tj.feature(w,o[n]));
   const fs=tj.feature(w,o.countries).features;
   M={land:o.land?ob('land'):P({type:'FeatureCollection',features:fs}),each:fs.map(f=>[f.id,P(f)]),borders:P(tj.mesh(w,o.countries)),lakes:ob('lakes'),rivers:ob('rivers')};
-  for(const f of fs)f.bb=d3r.geoBounds(f);feats=fs;$('mapmsg').hidden=true;render()
+  for(const f of fs){f.polys=ringsOf(f.geometry);const q=f.polys.flatMap(P=>P[0]);f.bb=q.reduce((b,[x,y])=>[Math.min(b[0],x),Math.min(b[1],y),Math.max(b[2],x),Math.max(b[3],y)],[999,999,-999,-999])}feats=fs;$('mapmsg').hidden=true;render()
  }catch(e){console.warn(e);$('mapmsg').textContent=Z?'Az országhatárok nem töltődtek be, a helyek így is láthatók.':'A térkép most nem tölthető be. Az idővonal használható.'}}
 function size(){const w=box.clientWidth,h=box.clientHeight;if(w==W&&h==H)return;W=w;H=h;if(Z){Z.scaleExtent([kmin(),60000]);if(!moved)autofit()}draw()}
 const ro=new ResizeObserver(size);ro.observe(box);
@@ -888,7 +891,7 @@ $('edf').addEventListener('click',v=>{const b=v.target.closest('button');if(!b)r
  if('lsgo'in D)lsFind(true);
  if(D.ls){readEd();const x=ed.ls.hits[+D.ls];ed.links=ed.links.filter(l=>l.url);ed.links.push({url:x.url,title:(x.kind+': '+x.title).slice(0,120)});drawEd();$('ls').scrollIntoView({block:'nearest'})}
  if(D.find)findPlace(+D.find);
- if(D.hit){const [i,j]=D.hit.split('-').map(Number),h=ed.places[i].hits[j];ed.places[i]={name:h.name,lat:h.lat,lon:h.lon};$('e-p'+i).value=h.name;rowUp(i);lsAuto()}
+ if(D.hit){const [i,j]=D.hit.split('-').map(Number),h=ed.places[i].hits[j];ed.places[i]={name:h.name,lat:h.lat,lon:h.lon,cc:h.cc};$('e-p'+i).value=h.name;rowUp(i);lsAuto()}
  if(D.prev){const p=ed.places[+D.prev];ed.places[+D.prev]={name:p.name,...p.prev,pick:true};rowUp(+D.prev)}
  if(D.pick){if(!Z){toast('A térkép még nem töltődött be.');return}readEd();picking=+D.pick;$('ed').close();box.classList.add('pick');$('pickbar').hidden=false;box.scrollIntoView();const p=ed.places[picking];if(has(p))go(fitTo([p],p.city||isTown(p)?160:9000))}});
 $('edf').addEventListener('change',v=>{if(/^e-(title|date|teams|detail|p\d+)$/.test(v.target.id))setTimeout(()=>ed&&$('ed').open&&lsAuto(),0);const r=v.target.closest('.pl');if(r&&v.target.tagName=='INPUT'){readEd();const i=[...$('edf').querySelectorAll('.pl')].indexOf(r),p=ed.places[i];if(p.hits)return;/* erre a névre már kerestünk; újrarajzolva elveszne a kattintás */rowUp(i);if(p.name&&(!has(p)||p.city))findPlace(i)}});
@@ -977,7 +980,7 @@ async function xl(name,list){try{await lib();const rows=[['Cím','Típus','Út k
 /* helykeresés: a szerver az OpenStreetMapből kérdezi le, másodpercenként egyet */
 async function geocode(){const all=missing();if(!all.length||geoOff.busy)return;geoOff.busy=true;render();let n=0;
  try{for(const name of all){toast('Helyek keresése: '+(all.indexOf(name)+1)+' / '+all.length);const hit=(await db.search(name)).hits[0];if(!hit){geoOff[norm(name)]=true;continue}n++;
-   await save(items.filter(e=>e.places.some(p=>(!has(p)||p.city)&&p.name==name)).map(e=>({...e,places:e.places.map(p=>(!has(p)||p.city)&&p.name==name?{name,lat:hit.lat,lon:hit.lon,approx:true}:p)})))}
+   await save(items.filter(e=>e.places.some(p=>(!has(p)||p.city)&&p.name==name)).map(e=>({...e,places:e.places.map(p=>(!has(p)||p.city)&&p.name==name?{name,lat:hit.lat,lon:hit.lon,cc:hit.cc,approx:true}:p)})))}
   moved=false;autofit();toast(n+' hely került a térképre'+(n<all.length?`, ${all.length-n} helyet nem találtam. Ezeket szerkesztésnél jelölheted ki.`:'. Szerkesztésnél pontosíthatod őket.'))
  }catch{toast('A helykeresés most nem elérhető. '+n+' hely már a térképre került, a többit később újra megpróbálhatod.')}finally{geoOff.busy=false;render()}}
 
