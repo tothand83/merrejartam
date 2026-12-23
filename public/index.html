@@ -508,7 +508,8 @@ Kairó/Cairo|30.044|31.236|1
 Hurghada|27.258|33.812|2
 Sharm el-Sheikh|27.916|34.330|3
 Tunisz/Tunis|36.807|10.182|1
-Marrakes/Marrakech|31.630|-7.981|2
+Marrakes/Marrakech/Marrákes|31.630|-7.981|2
+Casablanca|33.573|-7.590|2
 Tel-Aviv|32.085|34.782|1
 Jeruzsálem|31.768|35.214|2
 Petra|30.329|35.444|3
@@ -616,7 +617,7 @@ const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return 
 /* helynevek */
 const gaz=[],gidx=new Map();
 // A lista országonként van csoportosítva: itt kezdődik egy-egy ország. Új helyet a saját országa csoportjába írj.
-const GC=Object.fromEntries('Budapest=HUN;Bécs=AUT;Pozsony=SVK;Prága=CZE;Krakkó=POL;Ljubljana=SVN;Zágráb=HRV;Belgrád=SRB;Szarajevó=BIH;Kotor=MNE;Tirana=ALB;Szkopje=MKD;Szófia=BGR;Bukarest=ROU;Kijev=UKR;Isztambul=TUR;Athén=GRC;Róma=ITA;Vatikán=VAT;Valletta=MLT;Berlin=DEU;Párizs=FRA;Monaco=MCO;London=GBR;Dublin=IRL;Belfast=GBR;Amszterdam=NLD;Brüsszel=BEL;Luxembourg=LUX;Zürich=CHE;Vaduz=LIE;Madrid=ESP;Lisszabon=PRT;Koppenhága=DNK;Stockholm=SWE;Oslo=NOR;Helsinki=FIN;Tallinn=EST;Riga=LVA;Vilnius=LTU;Reykjavík=ISL;Moszkva=RUS;Ciprus=CYP;Tbiliszi='.split(';').map(x=>x.split('=')));let gc='';
+const GC=Object.fromEntries('Budapest=HUN;Bécs=AUT;Pozsony=SVK;Prága=CZE;Krakkó=POL;Ljubljana=SVN;Zágráb=HRV;Belgrád=SRB;Szarajevó=BIH;Kotor=MNE;Tirana=ALB;Szkopje=MKD;Szófia=BGR;Bukarest=ROU;Kijev=UKR;Isztambul=TUR;Athén=GRC;Róma=ITA;Vatikán=VAT;Valletta=MLT;Berlin=DEU;Párizs=FRA;Monaco=MCO;London=GBR;Dublin=IRL;Belfast=GBR;Amszterdam=NLD;Brüsszel=BEL;Luxembourg=LUX;Zürich=CHE;Vaduz=LIE;Madrid=ESP;Lisszabon=PRT;Koppenhága=DNK;Stockholm=SWE;Oslo=NOR;Helsinki=FIN;Tallinn=EST;Riga=LVA;Vilnius=LTU;Reykjavík=ISL;Moszkva=RUS;Ciprus=CYP;Tbiliszi=GEO;Jereván=ARM;Baku=AZE;Kairó=EGY;Tunisz=TUN;Marrakes=MAR;Tel-Aviv=ISR;Jeruzsálem=;Petra=JOR;Dubaj=ARE;Doha=QAT;Újdelhi=IND;Katmandu=NPL;Bangkok=THA;Hanoi=VNM;Szingapúr=SGP;Bali=IDN;Hongkong=HKG;Peking=CHN;Szöul=KOR;Tokió=JPN;Sydney=AUS;Auckland=NZL;Fokváros=ZAF;Zanzibár=TZA;Nairobi=KEN;New York=USA;Toronto=CAN;Mexikóváros=MEX;Havanna=CUB;Punta Cana=DOM;Rio de Janeiro=BRA;Buenos Aires=ARG;Lima=PER'.split(';').map(x=>x.split('=')));let gc='';
 for(const l of GAZ.split('\n')){const [n,a,o,t]=l.split('|'),ns=n.split('/');gc=GC[ns[0]]??gc;const g={name:ns[0],lat:+a,lon:+o,t:+t,c:gc};gaz.push(g);for(const x of ns)if(!gidx.has(norm(x)))gidx.set(norm(x),g)}
 const venues=[...gidx].filter(([n,g])=>g.t==4&&n.length>2);
 // city:true = csak a várost ismerjük fel, a pontos helyszínt keresni kell
@@ -721,6 +722,8 @@ function drawBands(){const V=VW[view],us=Object.keys(SP).filter(k=>items.some(e=
 ${on?`<div class="more"><div>${b.g.map(e=>`<div class="gig"><span>${esc([e.date.slice(0,4)&&e.date.slice(0,4)+'.',fmt(e)].filter(Boolean).join(' ')||'dátum nélkül')}</span><span><button data-act="gig" data-id="${esc(e.id)}">${esc(norm(e.title)==b.nk?vname(e)||e.title:e.title+(vname(e)?', '+vname(e):''))}</button>${view=='cs'&&e.detail?` <b style="color:var(--c)">${esc(e.detail)}</b>`:''}${e.date>today()?' <span class="hint">tervezett</span>':''}</span>${e.links.length?`<div class="links">${e.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(lname(l))}</a>`).join('')}</div>`:''}</div>`).join('')}</div>
 <div class="row"><button class="b" data-act="newgig" data-id="${esc(b.n)}" data-sp="${b.sp}">${V.add}</button></div><div class="links" style="padding:0"><span style="padding:4px 0;color:var(--mut)">Keresés itt:</span><a href="https://www.youtube.com/results?search_query=${u}" target="_blank" rel="noopener">YouTube</a>${view=='z'?`<a href="https://www.setlist.fm/search?query=${u}" target="_blank" rel="noopener">setlist.fm</a>`:''}<a href="https://www.google.com/search?q=${u}" target="_blank" rel="noopener">Google</a></div></div>`:''}</div></div>`}).join('')
  :`<p style="margin-top:20px">${bq?V.none:V.empty}</p>`}
+// ha egy zászlókép nem tölt be, a kétbetűs országkód látszik helyette
+document.addEventListener('error',e=>{const i=e.target;if(i.classList?.contains('fl')){const x=document.createElement('span');x.className='fl';x.style.cssText='width:auto;padding:0 4px';x.title=i.title;x.textContent=i.src.split('/').pop().slice(0,2).toUpperCase();i.replaceWith(x)}},true);
 function setView(v){view=v;sel=null;try{history.replaceState(null,'',v?'#'+VW[v].hash:location.pathname)}catch{}render();moved=false;autofit()}
 
 /* lista */
