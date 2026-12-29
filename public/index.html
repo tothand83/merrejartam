@@ -96,6 +96,7 @@ dialog form{padding:20px;display:grid;gap:14px}dialog h2{font-size:32px}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
 .f{display:grid;gap:4px;font-weight:600;align-content:start}.f input,.f select,.f textarea{font-weight:400}.f small,.hint{font-weight:400;color:var(--mut);font-size:14px}
 .pl{display:flex;flex-wrap:wrap;gap:6px 8px;margin-bottom:12px}.pl input{flex:1 1 230px;width:auto}.pl small{flex:1 0 100%;font-size:14px;color:var(--mut)}.pl small:empty,.hits:empty{display:none}.pl small.ok{color:var(--tura)}
+#edf textarea{resize:vertical;field-sizing:content;min-height:6.2em}
 #ls{margin-top:12px;font-weight:400}#ls:empty{display:none}#ls>p{margin:0 0 6px}.ls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;border-top:1px solid var(--line);padding:8px 0}.ls a{font-weight:600;text-underline-offset:3px;overflow-wrap:anywhere}
 .hits{flex:1 0 100%;display:grid;gap:4px;font-weight:400}.hits button{display:grid;text-align:start;border:1px solid var(--line);border-radius:6px;background:var(--field);padding:8px 12px;min-height:44px;align-content:center}.hits button:hover{background:var(--soft)}
 .lk{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:8px;margin-bottom:8px}
@@ -606,7 +607,8 @@ const TR={
  appello:{n:'Munka Appello',g:'Munka',re:/appello/,i:ic('<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M9 7V4h6v3"/><path d="m9.5 18 2.5-7 2.5 7M10.4 15.8h3.2" stroke-width="1.8"/>')},
  finshape:{n:'Munka Finshape',g:'Munka',re:/finshape/,i:ic('<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M9 7V4h6v3"/><path d="M10.2 18v-7h4.2M10.2 14.5h3.2" stroke-width="1.8"/>')},
  siel:{n:'Síelés',re:/\bsi\b|siel|snowboard/,i:ic('<circle cx="15.5" cy="4.5" r="2.2"/><path d="M13.5 9 8 10.5l4.5 4-2 4M13.5 9l3 3.5h4M8 10.5l-3 6M3 17.5l15 4.3c1.5.4 2.5 0 3-1"/>')},
- foci:{n:'Foci',re:/\bfoci/,i:SP.foci.i}};
+ foci:{n:'Foci',re:/\bfoci/,i:SP.foci.i},
+ mbl:{n:'MBL',re:/\bmbl\b/,i:ic('<circle cx="12" cy="7" r="3"/><path d="M6.5 20v-2.5a5.5 5.5 0 0 1 11 0V20"/><circle cx="4.5" cy="10" r="2"/><circle cx="19.5" cy="10" r="2"/><path d="M1.5 18v-1a3 3 0 0 1 3-3M22.5 18v-1a3 3 0 0 0-3-3"/>')}};
 // Az „Egyéb” események fajtái. Új felvétele: egy sor ide (d = a részletek mező felirata).
 const OT={
  szinhaz:{n:'Színház',d:'Társulat, szereplők',ph:'A darab címe',re:/szinhaz|opera|operett|musical|balett|theat/,i:ic('<path d="M3 5c3 1.3 6 1.3 9 0v7c0 3-2 5-4.5 6C5 17 3 15 3 12z"/><path d="M5.8 9.5h.1M9.2 9.5h.1M5.7 13c1.2 1.2 2.4 1.2 3.6 0M15 7.6c2 .6 4 .5 6-.3v7c0 3-2 5-4.5 6-1.5-.6-2.8-1.5-3.6-2.7M14.8 16.6c1-.9 2-.9 3 0"/>')},
@@ -852,7 +854,7 @@ function select(id,scroll){if(view){view='';try{history.replaceState(null,'',loc
 
 /* szerkesztő */
 let ed=null;
-function readEd(){if(!ed)return;const f=$('edf');for(const k of['title','date','end','detail','who','note'])ed[k]=$('e-'+k).value.trim();for(const k of['teams','tags','peaks','km','up','hrs','priv'])if($('e-'+k))ed[k]=$('e-'+k).value.trim();ed.type=f.querySelector('[data-t][aria-pressed=true]')?.dataset.t||ed.type;
+function readEd(){if(!ed)return;const f=$('edf');for(const k of['title','date','end','detail','who','note'])ed[k]=$('e-'+k).value.trim();ed.who=ed.who.split('\n').map(x=>x.replace(/[,;\s]+$/,'').trim()).filter(Boolean).join(', ');for(const k of['teams','tags','peaks','km','up','hrs','priv'])if($('e-'+k))ed[k]=$('e-'+k).value.trim();ed.type=f.querySelector('[data-t][aria-pressed=true]')?.dataset.t||ed.type;
  f.querySelectorAll('.pl input').forEach((x,i)=>{const n=x.value.trim(),p=ed.places[i];if(p.name!=n){const g=known(n)||geo(n);ed.places[i]=p.pick&&(!g||g.city)?{...p,name:n}:{name:n,...g,...(ed.id&&has(p)&&!p.city?{prev:{lat:p.lat,lon:p.lon}}:{})}}});
  ed.links=[...f.querySelectorAll('.lk')].map(r=>({url:r.children[0].value.trim(),title:r.children[1].value.trim()}))}
 function drawEd(){const e=ed;$('edf').innerHTML=`<h2 id="edt">${e.id?'Esemény szerkesztése':'Új esemény'}</h2>
@@ -865,7 +867,8 @@ ${e.type=='sport'?`<div class="f">Sportág<div class="seg" role="group" aria-lab
 ${e.type=='sport'?`<label class="f">${SP[e.sport]?.players?'Játékosok':'Csapatok'}<input id="e-teams" autocomplete="off" value="${esc(e.teams||'')}" placeholder="${SP[e.sport]?.players?'Luke Littler, Michael van Gerwen':'Ferencváros, Újpest'}"><small>Vesszővel elválasztva, versenynél üresen hagyható</small></label>`:''}
 <div class="f">${e.type=='koncert'||e.type=='sport'||e.type=='egyeb'?'Helyszín':'Hely'}<div>${e.places.map((p,i)=>`<div class="pl"><input class="wide" id="e-p${i}" value="${esc(p.name)}" aria-label="${i+1}. hely" placeholder="${{koncert:'Budapest, A38',sport:'Budapest, Puskás Aréna',egyeb:'Budapest, Vígszínház',tura:'Csúcs vagy település'}[e.type]||'Település vagy helyszín'}" autocomplete="off"><button type="button" class="b" data-find="${i}">Keresés</button><button type="button" class="b" data-pick="${i}">Térképen</button><button type="button" class="b" data-rmp="${i}" aria-label="Hely törlése">×</button><small class="${has(p)&&!p.city?'ok':''}">${pst(p)}</small><div class="hits">${hitsHtml(p,i)}</div></div>`).join('')}<button type="button" class="b" data-addp>${e.places.length?'További megálló':'Hely megadása'}</button></div></div>
 ${e.type=='tura'||e.type=='utazas'?`<label class="f">Csúcsok<input id="e-peaks" autocomplete="off" value="${esc(e.peaks||'')}" placeholder="Toubkal (4167 m), Rysy (2503 m)"></label>`:''}${e.type=='tura'?`<div class="g2" style="grid-template-columns:repeat(3,minmax(0,1fr))"><label class="f">Táv, km<input id="e-km" inputmode="decimal" value="${esc(e.km||'')}"></label><label class="f">Szint, m<input id="e-up" inputmode="decimal" value="${esc(e.up||'')}"></label><label class="f">Idő, óra<input id="e-hrs" inputmode="decimal" value="${esc(e.hrs||'')}"></label></div>`:''}
-<div class="g2"><label class="f"><span id="e-dl">${e.type=='egyeb'&&OT[e.other]?.d||T[e.type].d}</span><input id="e-detail" autocomplete="off" value="${esc(e.detail)}"></label><label class="f">Kivel voltam<input id="e-who" autocomplete="off" value="${esc(e.who)}"></label></div>
+<div class="g2"><label class="f"><span id="e-dl">${e.type=='egyeb'&&OT[e.other]?.d||T[e.type].d}</span><input id="e-detail" autocomplete="off" value="${esc(e.detail)}"></label></div>
+<label class="f">Kivel voltam<textarea id="e-who" rows="4" autocomplete="off">${esc(e.who)}</textarea><small>Vesszővel vagy külön sorba írva</small></label>
 <div class="f">Linkek<div>${e.links.map((l,i)=>`<div class="lk"><input id="e-u${i}" type="url" value="${esc(l.url)}" placeholder="https://" aria-label="Link címe"><input id="e-n${i}" value="${esc(l.title)}" placeholder="Felirat" aria-label="Link felirata"><button type="button" class="b" data-rml="${i}" aria-label="Link törlése">×</button></div>`).join('')}<button type="button" class="b" data-addl>Link hozzáadása</button><div id="ls">${lsHtml()}</div></div></div>
 <label class="f">Címkék<input id="e-tags" autocomplete="off" value="${esc(e.tags||'')}" placeholder="Eupolisz, Nászút"></label>
 <label class="f">Jegyzet<textarea id="e-note" rows="4">${esc(e.note)}</textarea></label>
@@ -936,7 +939,7 @@ function pool(el){const id=el.id,pl=tally(own().map(p=>p.name),'korábbi helysz�
  if(/^e-p\d+$/.test(id)){const s=new Set(pl.map(p=>norm(p.t)));return[...pl,...gaz.filter(g=>!s.has(norm(g.name))).map(g=>({t:g.name,k:g.t==4?'helyszín':''}))]}
  return null}
 const sug=document.createElement('div');sug.id='sug';sug.hidden=true;sug.setAttribute('role','listbox');let sEl=null,sL=[],sI=-1;
-const multi=el=>el.id=='e-who'||['e-detail','e-teams','e-tags','e-peaks'].includes(el.id),seg=el=>multi(el)?el.value.slice(el.value.search(/[^,;]*$/)):el.value;
+const multi=el=>el.id=='e-who'||['e-detail','e-teams','e-tags','e-peaks'].includes(el.id),seg=el=>multi(el)?el.value.slice(el.value.search(/[^,;\n]*$/)):el.value;
 const sHide=()=>{sug.hidden=true;sL=[];sI=-1;sEl?.removeAttribute('aria-activedescendant');sEl=null};
 function sShow(el){const P=pool(el);if(!P)return;const n=norm(seg(el));if(!n)return sHide();const w=n.split(' ');
  const have=multi(el)?new Set(parts(el.value.slice(0,el.value.length-seg(el).length)).map(norm)):new Set;
@@ -946,7 +949,7 @@ function sShow(el){const P=pool(el);if(!P)return;const n=norm(seg(el));if(!n)ret
  sug.innerHTML=sL.map((x,i)=>`<div role="option" id="sug-${i}" data-s="${i}">${esc(x.t)}${x.k?`<span>${x.k}</span>`:''}</div>`).join('');Object.assign(sug.style,{left:b.left+'px',top:b.bottom+3+'px',width:b.width+'px'});sug.hidden=false}
 function sPick(i){const el=sEl,x=sL[i];if(!x)return;el.value=multi(el)?(el.value.slice(0,el.value.length-seg(el).length).replace(/([,;])\s*$/,'$1 ')+x.t):x.t;sHide();el.focus();
  if(el.id=='q')el.dispatchEvent(new Event('input',{bubbles:true}));else if(/^e-p/.test(el.id)){const k=+el.id.slice(3);readEd();ed.places[k].hits=null;rowUp(k)}sHide()}
-document.addEventListener('input',e=>{if(e.target.tagName=='INPUT'&&e.isTrusted)sShow(e.target)});
+document.addEventListener('input',e=>{if((e.target.tagName=='INPUT'||e.target.id=='e-who')&&e.isTrusted)sShow(e.target)});
 document.addEventListener('focusout',sHide);document.addEventListener('scroll',e=>{if(sEl&&e.target!=sug)sHide()},true);addEventListener('resize',sHide);
 sug.addEventListener('pointerdown',e=>e.preventDefault());sug.addEventListener('mousedown',e=>e.preventDefault());sug.addEventListener('click',e=>{const d=e.target.closest('[data-s]');if(d)sPick(+d.dataset.s)});
 document.addEventListener('keydown',e=>{if(!sEl)return;if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();sI=(sI+(e.key=='ArrowDown'?1:-1)+sL.length+(sI<0&&e.key=='ArrowUp'?1:0))%sL.length;[...sug.children].forEach((d,i)=>d.setAttribute('aria-selected',i==sI));sug.children[sI].scrollIntoView({block:'nearest'});sEl.setAttribute('aria-activedescendant','sug-'+sI)}
