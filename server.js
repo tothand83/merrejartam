@@ -102,6 +102,42 @@ async function links(b) {
   return hits;
 }
 
+/* ---- cégikonok: előbb a public/ikonok mappa, aztán a cég oldalának saját ikonja (30 napig tárolva) ---- */
+const SITES = { appello: 'https://appello.hu/', finshape: 'https://finshape.com/' };
+const MIME = { png: 'image/png', svg: 'image/svg+xml', ico: 'image/x-icon', jpg: 'image/jpeg', webp: 'image/webp' };
+const ICONS = path.join(DATA, 'icons'), iconMiss = new Map(), iconBusy = new Map();
+const findIcon = (dir, name) => { for (const e of Object.keys(MIME)) { const f = path.join(dir, `${name}.${e}`); if (fs.existsSync(f)) return { f, type: MIME[e] }; } return null; };
+async function download(name) {
+  const get = u => fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 (merre-jartam)' }, signal: AbortSignal.timeout(10000) });
+  const urls = []; let base = SITES[name];
+  try {
+    const r = await get(base); base = r.url || base;
+    const links = [...(await r.text()).slice(0, 400000).matchAll(/<link\b[^>]*>/gi)].map(m => m[0]).filter(l => /\brel\s*=\s*["']?[^"'>]*icon/i.test(l) && !/mask-icon/i.test(l));
+    const size = l => /\.svg/i.test(l) ? 999 : /apple-touch/i.test(l) ? 180 : +(/sizes\s*=\s*["']?(\d+)/i.exec(l)?.[1] || 16);
+    for (const l of links.sort((a, b) => size(b) - size(a))) { const h = /\bhref\s*=\s*["']?([^"'\s>]+)/i.exec(l)?.[1]; if (h) urls.push(new URL(h.replace(/&amp;/g, '&'), base).href); }
+  } catch (e) { console.warn('Ikon:', name, e.message); }
+  urls.push(new URL('/favicon.ico', base).href);
+  for (const u of urls.filter(u => u.startsWith('https://')).slice(0, 5)) try {
+    const r = await get(u), t = (r.headers.get('content-type') || '').split(';')[0].trim();
+    const ext = { 'image/png': 'png', 'image/svg+xml': 'svg', 'image/x-icon': 'ico', 'image/vnd.microsoft.icon': 'ico', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[t];
+    if (!r.ok || !ext) continue;
+    const buf = Buffer.from(await r.arrayBuffer()); if (!buf.length || buf.length > 300000) continue;
+    fs.mkdirSync(ICONS, { recursive: true });
+    for (const e of Object.keys(MIME)) fs.rmSync(path.join(ICONS, `${name}.${e}`), { force: true });
+    fs.writeFileSync(path.join(ICONS, `${name}.${ext}`), buf); return true;
+  } catch (e) { console.warn('Ikon:', u, e.message); }
+  return false;
+}
+async function icon(name) {
+  const own = findIcon(path.join(ROOT, 'public', 'ikonok'), name); if (own) return own;
+  const hit = findIcon(ICONS, name), old = hit && Date.now() - fs.statSync(hit.f).mtimeMs > 30 * 864e5;
+  if ((!hit || old) && !(iconMiss.get(name) > Date.now())) {
+    if (!iconBusy.has(name)) iconBusy.set(name, download(name).then(ok => { if (!ok) iconMiss.set(name, Date.now() + 36e5); }, () => iconMiss.set(name, Date.now() + 36e5)).finally(() => iconBusy.delete(name)));
+    if (!hit) await iconBusy.get(name);
+  }
+  return findIcon(ICONS, name);
+}
+
 const page = f => fs.readFileSync(path.join(ROOT, 'public', f));
 const INDEX = page('index.html'), LOGIN = page('login.html').toString();
 const send = (res, code, body, type = 'application/json; charset=utf-8', h = {}) => {
@@ -135,6 +171,11 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/' && M === 'GET') return send(res, 200, INDEX, html);
     if (p === '/api/events' && M === 'GET') return send(res, 200, view(events, who, privUntil(req)));
+    const ic = /^\/ikon\/([a-z]+)$/.exec(p)?.[1];
+    if (ic && M === 'GET') {
+      const i = Object.hasOwn(SITES, ic) ? await icon(ic) : null;
+      return i ? send(res, 200, fs.readFileSync(i.f), i.type, { 'Cache-Control': 'private, max-age=86400', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" }) : send(res, 404, { error: 'icon' });
+    }
     if (p === '/api/config' && M === 'GET') return send(res, 200, { links: !!LINK_KEY && who === 'admin', guest: who !== 'admin', priv: !PRIVATE ? 'none' : privUntil(req) ? 'open' : 'locked', until: privUntil(req) });
     if (who !== 'admin') return send(res, 403, { error: 'guest' });
     if (p === '/api/unlock' && M === 'POST') {

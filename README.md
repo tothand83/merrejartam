@@ -44,6 +44,10 @@ Vagy Dockerrel:
 
 Majd: http://localhost:3000. Az adatok ilyenkor a `data` mappába kerülnek, ami nem megy fel a GitHubra.
 
+## Cégikonok
+
+A Munka Appello és a Munka Finshape ikonját a szerver a cégek oldaláról tölti le (a böngészőfülön látható ikont), és 30 naponta frissíti. Saját képet a `public/ikonok` mappába tehetsz `appello.png` és `finshape.png` néven, ez elsőbbséget élvez.
+
 ## Adatok
 
 - Minden esemény a `/data/events.json` fájlban van.

@@ -1,0 +1,4 @@
+Ide tehetsz saját ikonokat, ezek elsőbbséget élveznek a cégek oldaláról letöltöttel szemben:
+  appello.png   (vagy .svg, .ico, .jpg, .webp)
+  finshape.png  (vagy .svg, .ico, .jpg, .webp)
+Négyzetes kép a legjobb, legalább 64 × 64 képpont.

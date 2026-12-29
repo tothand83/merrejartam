@@ -75,6 +75,7 @@ main{display:grid}
 .tg{float:right;margin:3px 0 4px 12px;font-size:14px;color:var(--mut);display:inline-flex;gap:6px;align-items:center}
 #tabs{display:flex;gap:2px;overflow-x:auto;overflow-y:hidden;margin-bottom:16px;border-bottom:2px solid var(--line)}#tabs button{flex:none;border:0;background:none;padding:0 8px;min-height:46px;font:700 21px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--mut);border-bottom:4px solid transparent}#tabs [aria-pressed=true]{color:var(--ink);border-color:var(--c,var(--ink))}#tab-z{--c:var(--koncert)}#tab-cs{--c:var(--sport)}#tab-cu{--c:var(--tura)}#tab-em{--c:var(--utazas)}.band.cu{grid-template-columns:74px minmax(0,1fr)}.band.cu>strong{font-size:26px;padding-top:15px;white-space:nowrap}.band.cu small{font-size:15px}.guest [data-act=new],.guest [data-act=import],.guest [data-act=edit],.guest [data-act=del],.guest [data-act=newgig],.guest #missing{display:none!important}
 .band{display:grid;grid-template-columns:58px minmax(0,1fr);border-bottom:1px solid var(--line)}.band>strong{font:700 40px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--c);padding-top:12px;text-align:center}
+.ci{display:block;width:22px;height:22px;object-fit:contain;background:#fff;border-radius:4px;padding:1px}.pin .ci{width:20px;height:20px}
 .si{display:inline-block;width:22px;height:22px;color:var(--c);vertical-align:-3px;margin-left:6px}
 .gig{display:grid;grid-template-columns:118px minmax(0,1fr);gap:2px 10px;padding:8px 0}.gig button{border:0;background:none;padding:0;text-align:start;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:28px}.gig .links{grid-column:2;padding:0}
 #empty{padding:8vh 0;max-width:34em}#empty h2{font-size:42px;margin-bottom:12px}#empty p{margin:0 0 18px}
@@ -615,6 +616,8 @@ const OT={
  mozi:{n:'Mozi',d:'Rendező, szereplők',ph:'A film címe',re:/\bmozi|\bfilm|cinema|movie/,i:ic('<rect x="3" y="10" width="18" height="10" rx="1.5"/><path d="m3 10-.6-3.4L19.6 3.5l.6 3.4zM7.5 5.7l2.2 3M12.7 4.8l2.2 3"/>')},
  kiallitas:{n:'Kiállítás',d:'Művész, téma',ph:'A kiállítás címe',re:/kiallit|muzeum|galeria|museum|exhib/,i:ic('<rect x="4" y="7" width="16" height="13" rx="1"/><path d="m9 7 3-4 3 4M7 17l3.5-4.5 2.5 3 1.5-1.5L17 17z"/>')}};
 const otOf=x=>{x=norm(x);return Object.keys(OT).find(k=>OT[k].re.test(x))||''};
+// a cégek saját ikonja a szerveren át; ha nem elérhető, a betűs ikon marad
+for(const k of['appello','finshape']){const m=new Image;m.onload=()=>{if(m.naturalWidth===0&&m.width===0)return;TR[k].i=`<img class="ci" src="/ikon/${k}" alt="" width="22" height="22">`;if(items.length)render()};m.src='/ikon/'+k}
 // a sima „Munka” 2024 szeptemberétől Finshape, előtte Appello
 const work=date=>String(date||'')>='2024-09'?'finshape':'appello';
 const trOf=(x,date)=>{x=norm(x);const l=Object.keys(TR).filter(k=>TR[k].re.test(x));if(!l.some(k=>TR[k].g)&&/\bmunka|uzleti|kikuldetes|business/.test(x))l.unshift(work(date));return l};
