@@ -8,7 +8,7 @@
 :root{color-scheme:light dark;--field:light-dark(#f3f8f7,#0c2229);--bg:light-dark(#d5e1e0,#071519);--ink:light-dark(#10262c,#e9f2f1);--mut:light-dark(#3b5056,#9db5b8);--line:light-dark(#a9bcbc,#23404a);--soft:light-dark(#c1d2d1,#10282f);
 --sea:light-dark(#0a4350,#05232b);--land:light-dark(#c9d7d3,#223f44);--border:light-dark(#728e8c,#0d2a31);--visited:light-dark(#eeb91f,#ad8415);--river:light-dark(#5b9dab,#12505f);--label:light-dark(#10262c,#f1f6f4);--halo:light-dark(#ffffffcc,#0b1f25cc);
 --top:#083642;--sun:#f5c02a;
---utazas:light-dark(#ab2a15,#ff8a70);--sport:light-dark(#17459f,#86b0ff);--tura:light-dark(#1d602c,#79cf8a);--koncert:light-dark(#742089,#dc93f0);--egyeb:light-dark(#7a4b00,#eab85c)}
+--utazas:light-dark(#ab2a15,#ff8a70);--sport:light-dark(#17459f,#86b0ff);--tura:light-dark(#1d602c,#79cf8a);--koncert:light-dark(#742089,#dc93f0);--appello:light-dark(#a34a00,#ffb070);--finshape:light-dark(#00626b,#6fd3da);--egyeb:light-dark(#7a4b00,#eab85c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",sans-serif;overflow-x:clip}
@@ -75,7 +75,7 @@ main{display:grid}
 .tg{float:right;margin:3px 0 4px 12px;font-size:14px;color:var(--mut);display:inline-flex;gap:6px;align-items:center}
 #tabs{display:flex;gap:2px;overflow-x:auto;overflow-y:hidden;margin-bottom:16px;border-bottom:2px solid var(--line)}#tabs button{flex:none;border:0;background:none;padding:0 8px;min-height:46px;font:700 21px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--mut);border-bottom:4px solid transparent}#tabs [aria-pressed=true]{color:var(--ink);border-color:var(--c,var(--ink))}#tab-z{--c:var(--koncert)}#tab-cs{--c:var(--sport)}#tab-cu{--c:var(--tura)}#tab-em{--c:var(--utazas)}.band.cu{grid-template-columns:74px minmax(0,1fr)}.band.cu>strong{font-size:26px;padding-top:15px;white-space:nowrap}.band.cu small{font-size:15px}.guest [data-act=new],.guest [data-act=import],.guest [data-act=edit],.guest [data-act=del],.guest [data-act=newgig],.guest #missing{display:none!important}
 .band{display:grid;grid-template-columns:58px minmax(0,1fr);border-bottom:1px solid var(--line)}.band>strong{font:700 40px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--c);padding-top:12px;text-align:center}
-.si{display:inline-block;width:20px;height:20px;color:var(--c);vertical-align:-2px;margin-left:4px}
+.si{display:inline-block;width:22px;height:22px;color:var(--c);vertical-align:-3px;margin-left:6px}
 .gig{display:grid;grid-template-columns:118px minmax(0,1fr);gap:2px 10px;padding:8px 0}.gig button{border:0;background:none;padding:0;text-align:start;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:28px}.gig .links{grid-column:2;padding:0}
 #empty{padding:8vh 0;max-width:34em}#empty h2{font-size:42px;margin-bottom:12px}#empty p{margin:0 0 18px}
 </style>
@@ -604,8 +604,8 @@ const spOf=x=>{x=norm(x);return Object.keys(SP).find(k=>SP[k].re.test(x))||''};
 // Az utazás kategóriái, egy úthoz több is választható. Új felvétele: egy sor ide.
 const TR={
  tura:{n:'Túra',c:'tura',re:/tura|kirandul|hegy|hik/,i:ic('<path d="M2 20 9 7l4 7 3-4 6 10z"/>')},
- appello:{n:'Munka Appello',g:'Munka',re:/appello/,i:ic('<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M9 7V4h6v3"/><path d="m9.5 18 2.5-7 2.5 7M10.4 15.8h3.2" stroke-width="1.8"/>')},
- finshape:{n:'Munka Finshape',g:'Munka',re:/finshape/,i:ic('<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M9 7V4h6v3"/><path d="M10.2 18v-7h4.2M10.2 14.5h3.2" stroke-width="1.8"/>')},
+ appello:{n:'Munka Appello',g:'Munka',c:'appello',re:/appello/,i:ic('<rect x="2.5" y="2.5" width="19" height="19" rx="4"/><path d="M8 17.5 12 6.5l4 11M9.5 13.7h5" stroke-width="2.4"/>')},
+ finshape:{n:'Munka Finshape',g:'Munka',c:'finshape',re:/finshape/,i:ic('<circle cx="12" cy="12" r="10"/><path d="M9.3 17.3V7h6.2M9.3 12h5" stroke-width="2.4"/>')},
  siel:{n:'Síelés',re:/\bsi\b|siel|snowboard/,i:ic('<circle cx="15.5" cy="4.5" r="2.2"/><path d="M13.5 9 8 10.5l4.5 4-2 4M13.5 9l3 3.5h4M8 10.5l-3 6M3 17.5l15 4.3c1.5.4 2.5 0 3-1"/>')},
  foci:{n:'Foci',re:/\bfoci/,i:SP.foci.i},
  mbl:{n:'MBL',re:/\bmbl\b/,i:ic('<circle cx="12" cy="7" r="3"/><path d="M6.5 20v-2.5a5.5 5.5 0 0 1 11 0V20"/><circle cx="4.5" cy="10" r="2"/><circle cx="19.5" cy="10" r="2"/><path d="M1.5 18v-1a3 3 0 0 1 3-3M22.5 18v-1a3 3 0 0 0-3-3"/>')}};
@@ -620,8 +620,8 @@ const work=date=>String(date||'')>='2024-09'?'finshape':'appello';
 const trOf=(x,date)=>{x=norm(x);const l=Object.keys(TR).filter(k=>TR[k].re.test(x));if(!l.some(k=>TR[k].g)&&/\bmunka|uzleti|kikuldetes|business/.test(x))l.unshift(work(date));return l};
 const subs=e=>e.type=='sport'?(SP[e.sport]?[SP[e.sport]]:[]):e.type=='utazas'?(e.trips||[]).map(k=>TR[k]).filter(Boolean):OT[e.other]?[OT[e.other]]:[];
 const isHike=e=>e.type=='utazas'&&(e.trips||[]).includes('tura');
-// túránál az utazás ikonja (vagy a másik kategóriáé) marad elöl, a hegy a cím mellé kerül
-const lead=e=>subs(e).find(x=>x!=TR.tura),icon=e=>(lead(e)||T[e.type]).i,kind=e=>subs(e).map(x=>x.n).join(', ')||T[e.type].n;
+// a listában utazásnál mindig a bőrönd áll elöl, a kategóriák ikonjai a cím mellé kerülnek; a térképen az első kategória ikonja látszik
+const side=e=>e.type=='utazas'?subs(e):[],pinIcon=e=>(subs(e)[0]||T[e.type]).i,icon=e=>e.type=='utazas'?T.utazas.i:pinIcon(e),kind=e=>subs(e).map(x=>x.n).join(', ')||T[e.type].n;
 const TK=Object.keys(T),ty=t=>T[t]?t:'egyeb';
 const MON=['jan.','febr.','márc.','ápr.','máj.','jún.','júl.','aug.','szept.','okt.','nov.','dec.'];
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
@@ -755,7 +755,7 @@ function askPriv(id){if(privSt=='none')return toast('A privát jegyzetek megnyit
  $('pwf').innerHTML=`<h2>Privát jegyzet</h2><label class="f">Privát jelszó<input id="pw-in" type="password" autocomplete="off"><small>Ez nem a belépési jelszó. A feloldás 30 percig él.</small></label><p class="err" id="pw-err" role="alert" hidden></p><div class="foot"><button type="button" class="b" data-x>Mégse</button><button class="b p" type="submit">Megnyitás</button></div>`;$('pw').dataset.id=id;$('pw').showModal();$('pw-in').focus()}
 function evHtml(e){const on=sel==e.id,pn=short(e.places.map(p=>p.name).filter(Boolean),4),st=[e.km&&e.km+' km',e.up&&e.up+' m szint',e.hrs&&e.hrs+' óra'].filter(Boolean).join(', ');
  return `<article class="ev${on?' on':''}" id="ev-${esc(e.id)}" style="--c:var(--${e.type})"><time>${esc(fmt(e))}</time><div class="dot" title="${kind(e)}">${icon(e)}</div><div class="body">
-<button class="hd" data-act="sel" data-id="${esc(e.id)}" aria-expanded="${on}"><small class="tg">${on?'Bezárás':'Részletek'}<svg viewBox="0 0 12 8" width="12" height="8" fill="none" stroke="currentColor" stroke-width="2"><path d="${on?'M1 7l5-5 5 5':'M1 1l5 5 5-5'}"/></svg></small><b>${esc(e.title)}${flags(e)}${subs(e).filter(x=>x!=lead(e)).map(x=>` <i class="si" style="--c:var(--${x.c||e.type})" title="${x.n}">${x.i}</i>`).join('')}</b><span>${[esc(pn),e.detail&&`<em>${esc(e.detail)}</em>`,e.date>today()&&'tervezett'].filter(Boolean).join(' · ')||kind(e)}</span></button>
+<button class="hd" data-act="sel" data-id="${esc(e.id)}" aria-expanded="${on}"><small class="tg">${on?'Bezárás':'Részletek'}<svg viewBox="0 0 12 8" width="12" height="8" fill="none" stroke="currentColor" stroke-width="2"><path d="${on?'M1 7l5-5 5 5':'M1 1l5 5 5-5'}"/></svg></small><b>${esc(e.title)}${flags(e)}${side(e).map(x=>` <i class="si" style="--c:var(--${x.c||e.type})" title="${x.n}">${x.i}</i>`).join('')}</b><span>${[esc(pn),e.detail&&`<em>${esc(e.detail)}</em>`,e.date>today()&&'tervezett'].filter(Boolean).join(' · ')||kind(e)}</span></button>
 ${on?`<div class="more">${e.type=='sport'&&e.teams&&!teamsOf(e).every(t=>norm(e.title).includes(norm(t)))?`<p>${SP[e.sport]?.players?'Játékosok':'Csapatok'}: ${esc(teamsOf(e).join(', '))}</p>`:''}${e.places.length>4?`<p>Útvonal: ${esc(e.places.map(p=>p.name).join(' → '))}</p>`:''}${e.peaks?`<p>Csúcsok: ${esc(e.peaks)}</p>`:''}${st?`<p>${esc(st)}</p>`:''}${e.type=='utazas'&&subs(e).length?`<p>Kategória: ${esc(kind(e))}</p>`:''}${e.tags?`<p>Címkék: ${esc(e.tags)}</p>`:''}${e.who?`<p>Velem volt: ${esc(e.who)}</p>`:''}${e.note?`<p>${esc(e.note)}</p>`:''}${e.hasPriv?privOpen==e.id&&e.priv?`<div class="note" style="white-space:pre-wrap"><span>${esc(e.priv)}</span><button class="b" data-act="lock">Zárolás</button></div>`:`<div><button class="b" data-act="priv" data-id="${esc(e.id)}">Privát jegyzet megmutatása</button></div>`:''}${e.links.length?`<div><b>Linkek</b><div class="links" style="padding:0">${e.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(lname(l))}</a>`).join('')}</div></div>`:''}
 <div class="row"><button class="b" data-act="edit" data-id="${esc(e.id)}">Szerkesztés</button><button class="b" data-act="del" data-id="${esc(e.id)}">Törlés</button></div>
 <div class="links" style="padding:0"><span style="padding:4px 0;color:var(--mut)">Keresés itt:</span>${searchLinks(e).map(l=>`<a href="${esc(l[1])}" target="_blank" rel="noopener">${l[0]}</a>`).join('')}</div></div>`:''}</div></article>`}
@@ -813,7 +813,7 @@ let groups=[];
 function place(){const pts=[];for(const e of shown())for(const p of e.places)if(has(p))pts.push({e,x:wx(p.lon)*tr.k+tr.x,y:wy(p.lat)*tr.k+tr.y});
  groups=[];for(const p of pts){const g=groups.find(g=>Math.hypot(g.x-p.x,g.y-p.y)<28);g?g.p.push(p):groups.push({x:p.x,y:p.y,p:[p]})}
  $('pins').innerHTML=groups.map((g,i)=>{if(g.x<-20||g.y<-20||g.x>W+20||g.y>H+20)return'';const es=new Set(g.p.map(p=>p.e)),e=g.p[0].e,s=[...es].some(e=>e.id==sel);
-  return `<button class="pin${es.size>1?' n':''}${s?' sel':''}" style="left:${g.x}px;top:${g.y}px;--c:var(--${e.type})" data-act="pin" data-id="${i}" title="${esc([...es].map(e=>e.title).slice(0,5).join(', '))}" aria-label="${esc(es.size>1?es.size+' esemény':e.title)}">${es.size>1?es.size:icon(e)}</button>`}).join('')}
+  return `<button class="pin${es.size>1?' n':''}${s?' sel':''}" style="left:${g.x}px;top:${g.y}px;--c:var(--${e.type})" data-act="pin" data-id="${i}" title="${esc([...es].map(e=>e.title).slice(0,5).join(', '))}" aria-label="${esc(es.size>1?es.size+' esemény':e.title)}">${es.size>1?es.size:pinIcon(e)}</button>`}).join('')}
 const pins=()=>draw();
 function go(t){moved=true;const s=d3r.select(cv);matchMedia('(prefers-reduced-motion:reduce)').matches?s.call(Z.transform,t):s.transition().duration(650).call(Z.transform,t)}
 function fitTo(ps,mx=60){if(!Z||!W)return;if(!ps.length)ps=[{lat:49,lon:14},{lat:45.5,lon:23.5}];const X=ps.map(p=>wx(p.lon)),Y=ps.map(p=>wy(p.lat)),a=Math.min(...X),b=Math.max(...X),c=Math.min(...Y),d=Math.max(...Y);
